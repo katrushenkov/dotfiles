@@ -1,0 +1,6 @@
+# Load the login profile into the Hyprland session. Since the greetd login no
+# shell runs it, so without this PATH/EDITOR/XDG vars from it never reach the
+# desktop. A shell error here sends you back to the login screen: to undo, move
+# this file out of env.d.
+[ -r "$HOME/.config/shell/profile" ] && . "$HOME/.config/shell/profile"
+true
