@@ -1,4 +1,3 @@
-unsetopt nomatch  # fix for yt-dlp aliases
 setopt autocd     # automatically cd into typed directory.
 setopt interactive_comments
 setopt HIST_IGNORE_SPACE
@@ -11,10 +10,10 @@ setopt EXTENDED_HISTORY     # store start time and duration
 setopt INC_APPEND_HISTORY   # write each command immediately, not on shell exit
 setopt no_flow_control
 
-# History in cache directory
+# History in state directory (survives cache cleanups)
 HISTSIZE=100000
 SAVEHIST=100000
-HISTFILE="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/history"
+HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
 typeset +x HISTFILE  # if exported, child bash writes (and truncates) it
 
 # Drop duplicate PATH entries.
@@ -24,6 +23,9 @@ typeset -U path PATH
 [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/shell/shortcutrc" ] && source "${XDG_CONFIG_HOME:-$HOME/.config}/shell/shortcutrc"
 [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/shell/aliasrc" ] && source "${XDG_CONFIG_HOME:-$HOME/.config}/shell/aliasrc"
 [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/shell/zshnameddirrc" ] && source "${XDG_CONFIG_HOME:-$HOME/.config}/shell/zshnameddirrc"
+# URLs with ? and & must reach yt-dlp verbatim. yta/ytv/... expand to `yt ...`,
+# and zsh re-expands that leading `yt`, so they all get noglob too.
+(( $+functions[yt] )) && alias yt='noglob yt'
 
 # Basic auto/tab complete:
 autoload -Uz compinit
@@ -80,6 +82,27 @@ bindkey -M menuselect 'k' vi-up-line-or-history
 bindkey -M menuselect 'l' vi-forward-char
 bindkey -M menuselect 'j' vi-down-line-or-history
 bindkey -v '^?' backward-delete-char
+# vi-* variants stop where insert mode began; delete past it like Backspace does.
+# (^H is left alone: .zsh-personal binds it.)
+bindkey -M viins '^W' backward-kill-word
+bindkey -M viins '^U' backward-kill-line
+
+# Up/Down (and k/j in normal mode) search history by the typed prefix,
+# cursor at end of line. With an empty line they just walk history.
+autoload -Uz history-search-end
+zle -N history-beginning-search-backward-end history-search-end
+zle -N history-beginning-search-forward-end history-search-end
+for _km in viins vicmd; do
+    for _k in '^[[A' '^[OA' ${terminfo[kcuu1]}; do
+        bindkey -M $_km "$_k" history-beginning-search-backward-end
+    done
+    for _k in '^[[B' '^[OB' ${terminfo[kcud1]}; do
+        bindkey -M $_km "$_k" history-beginning-search-forward-end
+    done
+done
+unset _km _k
+bindkey -M vicmd 'k' history-beginning-search-backward-end
+bindkey -M vicmd 'j' history-beginning-search-forward-end
 
 # yazi shell wrapper for changing cwd when exiting
 function y() {
@@ -114,16 +137,6 @@ add-zsh-hook preexec _cursor_beam
 unsetopt prompt_sp
 _enable_prompt_sp() { setopt prompt_sp; add-zsh-hook -d preexec _enable_prompt_sp; unfunction _enable_prompt_sp }
 add-zsh-hook preexec _enable_prompt_sp
-
-# foot: mark command output boundaries so pipe-command-output knows what to pipe.
-# Disabled: TERMINAL is ghostty, not foot, and this OSC 133 hook was causing
-# a stray "%" (zsh's PROMPT_EOL_MARK) to appear before the first prompt.
-# autoload -Uz add-zsh-hook
-# foot_cmd_start() { echo -ne '\e]133;C\e\\' }
-# foot_cmd_end()   { echo -ne '\e]133;D\e\\' }
-# add-zsh-hook preexec foot_cmd_start
-# add-zsh-hook precmd foot_cmd_end
-
 
 bindkey -s '^f' '^ucd "$(dirname "$(fzf)")"\n'
 
