@@ -1,5 +1,5 @@
 [mounts]
-	path = $HOME/.local/share/password-store
+	path = /home/ser/.local/share/password-store
 [core]
 	autopush = false
 	autosync = false
