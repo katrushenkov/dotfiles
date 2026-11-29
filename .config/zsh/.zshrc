@@ -138,6 +138,16 @@ unsetopt prompt_sp
 _enable_prompt_sp() { setopt prompt_sp; add-zsh-hook -d preexec _enable_prompt_sp; unfunction _enable_prompt_sp }
 add-zsh-hook preexec _enable_prompt_sp
 
+# foot: mark command output boundaries so pipe-command-output knows what to pipe.
+# Disabled: TERMINAL is ghostty, not foot, and this OSC 133 hook was causing
+# a stray "%" (zsh's PROMPT_EOL_MARK) to appear before the first prompt.
+# autoload -Uz add-zsh-hook
+# foot_cmd_start() { echo -ne '\e]133;C\e\\' }
+# foot_cmd_end()   { echo -ne '\e]133;D\e\\' }
+# add-zsh-hook preexec foot_cmd_start
+# add-zsh-hook precmd foot_cmd_end
+
+
 bindkey -s '^f' '^ucd "$(dirname "$(fzf)")"\n'
 
 bindkey -s '^p' 'nvim -c "lua Snacks.picker.projects()"\n'
