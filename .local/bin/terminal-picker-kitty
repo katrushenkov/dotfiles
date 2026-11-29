@@ -191,7 +191,7 @@ fi
 quote() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
 
 # Run through the login shell, not a hardcoded bash: exports live in the user's
-# own startup files (~/.zprofile here) and scripts expect the same environment
+# own startup files ($ZDOTDIR/.zprofile -> shell/profile) and scripts expect the same environment
 # they get in a terminal. GUI launchers give us none of it.
 # stderr and the exit status go to files too: the popup closes as soon as the
 # target exits, so its error message would otherwise never be seen.
