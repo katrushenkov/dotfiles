@@ -97,3 +97,6 @@ o.window("org.omarchy.datagrip-go", { float = true, center = true, size = { "(mo
 
 -- NVIDIA: GTK4's default Vulkan renderer draws black windows (Transmission, Nautilus); use OpenGL.
 hl.env("GSK_RENDERER", "ngl")
+
+-- pypr scratchpad terminal (foot --app-id foot-dropterm): tag it like other terminals.
+o.window("foot-dropterm", { tag = "+terminal" })

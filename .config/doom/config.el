@@ -34,9 +34,9 @@
   ;; "@Name" completion checks `major-mode' literally; journal isn't listed.
   (add-to-list 'org-contacts-completion-enabled-mode-list 'org-journal-mode))
 
-;; Directories are scanned non-recursively (top-level *.org only).
-(setq org-agenda-files (list org-directory
-                             "~/.local/src/datagrip/journal/"))
+;; Scanned non-recursively (top-level *.org only); journal files have no
+;; .org extension, so the journal dir would add nothing.
+(setq org-agenda-files (list org-directory))
 
 ;; One date-tree archive; .archive/ is outside the non-recursive agenda scan.
 (setq org-archive-location (concat org-directory ".archive/archive.org::datetree/"))
@@ -176,6 +176,7 @@
 
 ;; Desktop notification at the exact time of any timed SCHEDULED/DEADLINE.
 (defvar +org-appt-timer nil)
+(defvar +org-appt-save-timer nil)
 (use-package! appt
   :after org
   :config
@@ -204,7 +205,11 @@
   (add-hook 'after-save-hook
             (defun +org-refresh-appt-on-save-h ()
               (when (and (derived-mode-p 'org-mode) (org-agenda-file-p))
-                (run-with-idle-timer 1 nil #'+org-refresh-appt)))))
+                ;; Debounce: a burst of saves gives one refresh.
+                (when (timerp +org-appt-save-timer)
+                  (cancel-timer +org-appt-save-timer))
+                (setq +org-appt-save-timer
+                      (run-with-idle-timer 1 nil #'+org-refresh-appt))))))
 
 (use-package! org-super-agenda
   :after org-agenda
@@ -254,6 +259,10 @@
 (after! flycheck
   (setq flycheck-global-modes '(not org-mode org-journal-mode)))
 
+;; Region screenshot on Wayland (`org-download-screenshot').
+(after! org-download
+  (setq org-download-screenshot-method "grim -g \"$(slurp)\" %s"))
+
 ;;; Journal
 
 ;; :demand so the calendar has entry marks and org-journal's keys from the start.
@@ -284,13 +293,13 @@
               (when (bound-and-true-p evil-mode)
                 (evil-insert-state))))
 
-  (defun org-journal-save-entry-and-exit ()
+  (defun +org-journal-save-entry-and-exit ()
     "Save; if the buffer holds a fresh entry, also kill the window."
     (interactive)
     (save-buffer)
     (when +org-journal-close-on-save
       (kill-buffer-and-window)))
-  (define-key org-journal-mode-map (kbd "C-x C-s") 'org-journal-save-entry-and-exit)
+  (define-key org-journal-mode-map (kbd "C-x C-s") #'+org-journal-save-entry-and-exit)
 
   (defun +org-journal-save-and-quit ()
     "Save the buffer and kill the window, unconditionally."
@@ -302,7 +311,7 @@
   (add-hook 'org-journal-mode-hook
             (defun +org-journal-evil-w-saves-and-exits-h ()
               (setq-local evil-ex-commands (copy-alist evil-ex-commands))
-              (evil-ex-define-cmd "w[rite]" #'org-journal-save-entry-and-exit)
+              (evil-ex-define-cmd "w[rite]" #'+org-journal-save-entry-and-exit)
               (dolist (cmd '("wq" "x[it]"))
                 (evil-ex-define-cmd cmd #'+org-journal-save-and-quit))))
 
@@ -539,12 +548,6 @@
          :desc "Decrypt entry"                 "d" #'org-decrypt-entry
          :desc "Encrypt all entries in buffer" "E" #'org-encrypt-entries
          :desc "Decrypt all entries in buffer" "D" #'org-decrypt-entries)))
-
-;; M-H/M-L (promote/demote subtree) come from evil-org; M-J/M-K move the subtree.
-(after! evil-org
-  (map! :map evil-org-mode-map
-        :nv "M-J" #'org-metadown
-        :nv "M-K" #'org-metaup))
 
 ;; evil-collection drops vanilla's `v a'/`v A'. Only `v A' shows entries
 ;; archived with `SPC m A' (they move to the archive file).

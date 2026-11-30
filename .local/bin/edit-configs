@@ -2,7 +2,7 @@
 
 CONFIG_FILES=(
     "~/.zshrc"
-    "~/.zprofile"
+    "~/.config/shell/profile"
     "~/.config/nvim/init.vim"
     "~/.config/alacritty/alacritty.toml"
     "~/.config/waybar/config"
