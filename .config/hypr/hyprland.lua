@@ -100,3 +100,5 @@ hl.env("GSK_RENDERER", "ngl")
 
 -- pypr scratchpad terminal (foot --app-id foot-dropterm): tag it like other terminals.
 o.window("foot-dropterm", { tag = "+terminal" })
+-- No Omarchy titlebar (hyprbars) on the scratchpad, though it floats.
+hl.window_rule({ match = { class = "^foot-dropterm$" }, ["hyprbars:no_bar"] = true })
