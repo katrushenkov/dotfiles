@@ -21,12 +21,17 @@ Item {
   readonly property bool compact: hostWindow ? hostWindow.width < compactBelow : false
   property bool fetching: false
   property bool notifyOnResult: false
+  // A network change arrived while a lookup was running: look up again after it.
+  property bool pendingRefresh: false
 
   implicitWidth: label.implicitWidth + 16
   implicitHeight: bar ? bar.barSize : 26
 
   function refresh(notify) {
-    if (fetching) return
+    if (fetching) {
+      pendingRefresh = true
+      return
+    }
     fetching = true
     notifyOnResult = !!notify
     ipText = "updating…"
@@ -65,6 +70,7 @@ Item {
           root.notifyOnResult = false
           root.notifyResult(ru, com)
         }
+        root.runPending()
       }
     }
     onExited: function(exitCode) {
@@ -75,8 +81,42 @@ Item {
           root.notifyOnResult = false
           root.notifyResult("N/A", "N/A")
         }
+        root.runPending()
       }
     }
+  }
+
+  function runPending() {
+    if (!pendingRefresh) return
+    pendingRefresh = false
+    netSettle.restart()
+  }
+
+  // Watch links, addresses and routes: a VPN going up or down (its tun device,
+  // default route), Wi-Fi/Ethernet switches and DHCP renewals all show up here.
+  Process {
+    id: netMonitor
+    command: ["ip", "-o", "monitor", "link", "address", "route"]
+    running: true
+    stdout: SplitParser {
+      onRead: function(line) { netSettle.restart() }
+    }
+    // ip monitor never exits on its own; if it dies, start it again.
+    onExited: netMonitorRestart.start()
+  }
+
+  Timer {
+    id: netMonitorRestart
+    interval: 5000
+    onTriggered: netMonitor.running = true
+  }
+
+  // A change comes as a burst of events, and the new route needs a moment
+  // before it carries traffic: look up once things have been quiet for a while.
+  Timer {
+    id: netSettle
+    interval: 2500
+    onTriggered: root.refresh()
   }
 
   Timer {
