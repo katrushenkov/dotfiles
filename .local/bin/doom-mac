@@ -11,6 +11,13 @@ export DOOMDIR="$HOME/.local/src/datagrip/private/configs/doom-mac"
 export MACOSX_DEPLOYMENT_TARGET=26.0
 
 if (( $# )); then
+    # Native-compile packages during sync/upgrade (--aot). Without it Emacs
+    # JIT-compiles each rebuilt package on first load, in the background,
+    # and lags for a while after every upgrade.
+    case "$1" in
+        sync|s|upgrade|up)
+            [[ " $* " == *" --aot "* ]] || set -- "$1" --aot "${@:2}" ;;
+    esac
     exec "$HOME/.config/emacs/bin/doom" "$@"
 fi
 exec open -a /Applications/Emacs.app --env "DOOMDIR=$DOOMDIR" \
