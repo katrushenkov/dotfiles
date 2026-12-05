@@ -195,9 +195,12 @@
         appt-delete-window-function #'ignore)
   (appt-activate 1)
   (defun +org-refresh-appt ()
-    (org-agenda-to-appt t))
-  (+org-refresh-appt)
+    ;; Keep "No event to add" / "Added N events" out of the echo area
+    ;; (they still land in *Messages*).
+    (let ((inhibit-message t))
+      (org-agenda-to-appt t)))
   ;; Cancel the previous timer so config reloads don't stack them.
+  ;; First tick runs right away, so no separate initial refresh.
   (when (timerp +org-appt-timer) (cancel-timer +org-appt-timer))
   (setq +org-appt-timer (run-at-time nil (* 10 60) #'+org-refresh-appt))
   (add-hook 'org-capture-after-finalize-hook #'+org-refresh-appt)
