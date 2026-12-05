@@ -31,7 +31,7 @@ o.rebind("SUPER + T", "File manager (cwd)", { omarchy = "nautilus-cwd" })
 o.rebind("SUPER + W", "Browser", { focus = "vivaldi", launch = "omarchy-launch-browser" })
 
 o.bind("XF86Tools", "Search digital brain (CapsLock+G)", hl.dsp.exec_cmd(sc .. "go-datagrip-tofi"))
-o.bind("XF86Launch5", "TODO (CapsLock+V)", { focus = "vivaldi", launch = "omarchy-launch-browser" })
+o.bind("XF86Launch5", "Browser (CapsLock+V)", { focus = "vivaldi", launch = "omarchy-launch-browser" })
 o.bind("XF86Launch6", "Telegram (CapsLock+T)", { focus = "telegram", launch = "Telegram" })
 o.bind("XF86Launch7", "TODO (CapsLock+M)", hl.dsp.exec_cmd("TODO: command for CapsLock+M"))
 o.bind("XF86Launch8", "Emacs (CapsLock+E)",
