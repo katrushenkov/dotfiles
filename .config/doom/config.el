@@ -549,6 +549,17 @@
          :desc "Encrypt all entries in buffer" "E" #'org-encrypt-entries
          :desc "Decrypt all entries in buffer" "D" #'org-decrypt-entries)))
 
+;; evil-org's aR/ar start at (min (region-beginning) element-begin), and
+;; region-beginning reads the stale mark in normal state: yaR/daR grabbed
+;; everything from the last jump (gg, search) down. Use the mark only when
+;; a region is really active (visual vaR extension keeps working).
+(after! evil-org
+  (defadvice! +evil-org-select-an-element-ignore-stale-mark-a (element)
+    :override #'evil-org-select-an-element
+    (let ((beg (org-element-property :begin element)))
+      (list (if (region-active-p) (min (region-beginning) beg) beg)
+            (org-element-property :end element)))))
+
 ;; evil-collection drops vanilla's `v a'/`v A'. Only `v A' shows entries
 ;; archived with `SPC m A' (they move to the archive file).
 (after! org-agenda
