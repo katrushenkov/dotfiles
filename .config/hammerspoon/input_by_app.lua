@@ -18,7 +18,10 @@ local DEFAULT = US
 
 -- Всегда эта раскладка при переключении на приложение, память игнорируется.
 -- Например: ["net.kovidgoyal.kitty"] = US.
-local force = {}
+local force = {
+	-- popup terminal-picker (kitty panel): fzf всегда с US
+	["net.kovidgoyal.kitty-quick-access"] = US,
+}
 
 -- Не трогать раскладку вовсе (ни запоминать, ни восстанавливать).
 local ignore = {

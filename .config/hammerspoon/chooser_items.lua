@@ -269,7 +269,7 @@ return {
 	-- Конфиги (Emacs, если запущен, иначе nvim в kitty) ---------------------
 	{ text = "Конфиг: Hammerspoon init.lua", subText = "edit", fn = edit("~/.config/hammerspoon/init.lua") },
 	{ text = "Конфиг: chooser_items.lua", subText = "edit: этот список", fn = edit("~/.config/hammerspoon/chooser_items.lua") },
-	{ text = "Конфиг: OmniWM settings.toml", subText = "edit", fn = edit("~/.config/omniwm/settings.toml") },
+	{ text = "Конфиг: OmniWM settings.luau", subText = "edit", fn = edit("~/.config/omniwm/settings.luau") },
 	{ text = "Конфиг: kitty.conf", subText = "edit", fn = edit("~/.config/kitty/kitty.conf") },
 	{
 		text = "Конфиг: Doom mac config.el",

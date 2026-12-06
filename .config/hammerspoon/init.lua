@@ -70,20 +70,20 @@ bindHyper("P", function()
 	pick("--clear-after", "45", bin("gopass-fzf-mac"))
 end)
 
--- Раскладки для Hyper+Space и Hyper+B (source ID не зависят от языка системы).
-local layouts = { "com.apple.keylayout.US", "com.apple.keylayout.Russian" }
-
+-- Раскладка в popup пикеров — US через force в input_by_app.lua. Переключать
+-- здесь нельзя: смена записалась бы за приложением, из которого вызван пикер.
 bindHyper("B", function()
-	hs.keycodes.currentSourceID(layouts[1])
 	-- --no-restore: скрипт сам открывает браузер и владеет фокусом
 	pick("--no-restore", bin("bookmarks-web-mac"), "-s")
 end)
 
 -- Сначала тег, потом закладка (как Super+Shift+B на Linux)
 bindHyper({ "shift" }, "B", function()
-	hs.keycodes.currentSourceID(layouts[1])
 	pick("--no-restore", bin("bookmarks-web-mac"), "-st")
 end)
+
+-- Раскладки для Hyper+Space (source ID не зависят от языка системы).
+local layouts = { "com.apple.keylayout.US", "com.apple.keylayout.Russian" }
 
 -- Переключение раскладки напрямую, без системного шортката.
 bindHyper("space", function()
