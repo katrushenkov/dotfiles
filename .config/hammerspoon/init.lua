@@ -15,8 +15,9 @@ local bindHyper = hyperF18.bind
 -- Hyper + цифровой ряд → F1…F12
 require("fkeys")
 
+local util = require("util")
 local HOME = os.getenv("HOME")
-local OMNIWMCTL = "/opt/homebrew/bin/omniwmctl"
+local OMNIWMCTL = util.OMNIWMCTL
 
 local function bin(name)
 	return HOME .. "/.local/bin/" .. name
@@ -25,7 +26,6 @@ end
 -- Запуск скрипта асинхронно (см. util.task). hs.applescript('do shell script ...')
 -- блокирует Lua-поток на всё время работы скрипта (остальные хоткеи при этом
 -- мертвы) и падает по таймауту AppleScript-события в 120 секунд.
-local util = require("util")
 local function run(path, ...)
 	util.task(path, { ... })
 end
@@ -143,7 +143,7 @@ end)
 -- По bundle ID: имя приложения может зависеть от языка системы и версии.
 -- Строка без точки — запуск по имени (bundle ID ещё не известен).
 local apps = {
-	w = "com.google.Chrome",
+	w = "com.vivaldi.Vivaldi",
 	o = "net.kovidgoyal.kitty",
 	v = "com.vivaldi.Vivaldi",
 	t = "ru.keepcoder.Telegram",

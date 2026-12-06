@@ -14,6 +14,7 @@
 
 - Без streaming-колбэка вывод больше ~64 КБ вешает процесс. Фильтруй в `sh -c '… | grep'`.
 - Объект task без ссылки соберёт GC. Запускай через `require("util").task(path, args, onDone)`: задача хранится до завершения. В `hyper_f18.lua` свой `runTask`, он не допускает повторного запуска по имени.
+- Путь к `omniwmctl` задан один раз, в `util.OMNIWMCTL`; `init.lua` и `chooser_items.lua` берут его оттуда.
 
 ## Chooser (Hyper+X, `text_chooser.lua`)
 

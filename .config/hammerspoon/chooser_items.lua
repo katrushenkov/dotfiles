@@ -24,7 +24,7 @@ local HOME = os.getenv("HOME")
 local EMACSCLIENT = "/Applications/Emacs.app/Contents/MacOS/bin/emacsclient"
 local KITTY = "/Applications/kitty.app/Contents/MacOS/kitty"
 local NVIM = "/opt/homebrew/bin/nvim"
-local OMNIWMCTL = "/opt/homebrew/bin/omniwmctl"
+local OMNIWMCTL = util.OMNIWMCTL
 local OMNIWM_ID = "com.barut.OmniWM"
 
 -- Открыть файл в запущенном Doom Emacs (emacsclient) и показать его, как

@@ -2,6 +2,9 @@
 
 local M = {}
 
+-- CLI OmniWM: один путь на все модули (init, chooser_items, focusEmacs).
+M.OMNIWMCTL = "/opt/homebrew/bin/omniwmctl"
+
 -- Запущенные задачи держим в таблице до завершения: hs.task без ссылки может
 -- собрать GC, пока процесс ещё работает (тогда колбэк не придёт, а долгий
 -- процесс вроде popup terminal-picker может быть убит).
@@ -53,14 +56,25 @@ end
 -- Показать запущенный Doom Emacs. false — Emacs не запущен.
 -- activate() не переключает workspace OmniWM (Emacs живёт на 2-м по правилу),
 -- и окно остаётся невидимым для него: Hyper+F не срабатывает. Фокус через OmniWM.
-local OMNIWMCTL = "/opt/homebrew/bin/omniwmctl"
+-- Если OmniWM окно не нашёл или не сфокусировал, показывается alert.
 function M.focusEmacs()
 	local app = hs.application.get("org.gnu.Emacs")
 	if not app then return false end
 	app:unhide() -- SPC q на последнем окне прячет Emacs
 	app:activate()
-	M.task("/bin/sh", { "-c", OMNIWMCTL .. " query windows --bundle-id org.gnu.Emacs --fields id --format tsv"
-		.. " | sed -n 2p | cut -f1 | xargs " .. OMNIWMCTL .. " window focus" })
+	M.task(M.OMNIWMCTL, { "query", "windows", "--bundle-id", "org.gnu.Emacs", "--fields", "id", "--format", "json" },
+		function(code, out, err)
+			local ok, data = pcall(hs.json.decode, out or "")
+			local wins = ok and data and data.result and data.result.payload and data.result.payload.windows
+			local id = wins and wins[1] and wins[1].id
+			if code ~= 0 or not id then
+				hs.alert.show("Emacs: OmniWM не нашёл окно" .. (err and err ~= "" and ("\n" .. err:match("[^\n]+")) or ""))
+				return
+			end
+			M.task(M.OMNIWMCTL, { "window", "focus", id }, function(c, _, e)
+				if c ~= 0 then hs.alert.show("Emacs: focus: " .. ((e or ""):match("[^\n]+") or c)) end
+			end)
+		end)
 	return true
 end
 
