@@ -1,14 +1,7 @@
 #!/bin/bash
 
-lock_file="${XDG_RUNTIME_DIR:-/tmp}/datagrip-go-tofi.lock"
-
-if [[ -f "${lock_file}" ]] && kill -0 "$(<"${lock_file}")" 2>/dev/null; then
-  pkill -x tofi
-  exit 0
-fi
-
-echo $$ > "${lock_file}"
-trap 'rm -f "${lock_file}"' EXIT
+source "$HOME/.local/lib/menu-lock.sh"
+menu_lock datagrip-go-tofi
 
 hypr-switch-en
 
@@ -52,6 +45,10 @@ else
 fi
 
 [[ -n "${selection}" ]] || exit 0
+
+# The menu is closed: release the lock so the editor/clipboard daemon started
+# below doesn't inherit it.
+menu_unlock
 
 if [[ -s "${cache_file}" ]]; then
   item="$(sed -E 's/\/$//' <<< "${selection}")"

@@ -1,14 +1,7 @@
 #!/bin/bash
 
-lock_file="${XDG_RUNTIME_DIR:-/tmp}/snippets-files.lock"
-
-if [[ -f "${lock_file}" ]] && kill -0 "$(<"${lock_file}")" 2>/dev/null; then
-  omarchy-menu close
-  exit 0
-fi
-
-echo $$ > "${lock_file}"
-trap 'rm -f "${lock_file}"' EXIT
+source "$HOME/.local/lib/menu-lock.sh"
+menu_lock snippets-files omarchy
 
 hypr-switch-en
 
@@ -19,6 +12,10 @@ selection="$(fd . --type f --follow "${base_dir}" \
   | omarchy-menu-select "File" -- --width 1792 --height 720)"
 
 [[ -n "${selection}" ]] || exit 0
+
+# The menu is closed: release the lock so the editor/clipboard daemon started
+# below doesn't inherit it.
+menu_unlock
 
 content="$(cat "${base_dir}/${selection}")"
 printf '%s' "${content}" | wl-copy -n

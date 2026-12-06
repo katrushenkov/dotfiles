@@ -31,17 +31,11 @@ OS="$(uname -s)"
 
 if [[ "${OS}" == "Linux"* ]]; then
 
-  lock_file="${XDG_RUNTIME_DIR:-/tmp}/snippets-yank.lock"
+  source "$HOME/.local/lib/menu-lock.sh"
+  menu_lock snippets-yank
 
-  if [[ -f "${lock_file}" ]] && kill -0 "$(<"${lock_file}")" 2>/dev/null; then
-    # omarchy-menu close
-    pkill -x tofi
-    exit 0
-  fi
-
-  echo $$ > "${lock_file}"
   clip_backup=""
-  trap 'rm -f "${lock_file}" ${clip_backup:+"${clip_backup}"}' EXIT
+  trap 'rm -f ${clip_backup:+"${clip_backup}"}' EXIT
 
   hypr-switch-en
 
@@ -55,6 +49,10 @@ if [[ "${OS}" == "Linux"* ]]; then
   #   | awk -F ' #' '{print $1}')"
 
   [[ -n "${selection}" ]] || exit 0
+
+  # The menu is closed: release the lock so wl-copy's clipboard daemon
+  # doesn't inherit it.
+  menu_unlock
 
   if (( copy_only )); then
     printf '%s' "${selection}" | wl-copy -n

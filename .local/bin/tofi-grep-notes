@@ -5,15 +5,8 @@
 #   -a  include the dirs skipped by default (backup, unnecessary, sc, cache)
 #   -y  copy the selected line's text instead of opening it
 
-lock_file="${XDG_RUNTIME_DIR:-/tmp}/tofi-grep-notes.lock"
-
-if [[ -f "${lock_file}" ]] && kill -0 "$(<"${lock_file}")" 2>/dev/null; then
-  pkill -x tofi
-  exit 0
-fi
-
-echo $$ > "${lock_file}"
-trap 'rm -f "${lock_file}"' EXIT
+source "$HOME/.local/lib/menu-lock.sh"
+menu_lock tofi-grep-notes
 
 all=false
 yank=false
@@ -40,6 +33,10 @@ selection="$(cd "${datagrip_dir}" && rg "${rg_args[@]}" \
   | tofi-dmenu -t gruvbox -p "Grep")"
 
 [[ -n "${selection}" ]] || exit 0
+
+# The menu is closed: release the lock so the editor/clipboard daemon started
+# below doesn't inherit it.
+menu_unlock
 
 # "path:line:text" - split on the first ":<digits>:".
 file="$(sed -E 's/:[0-9]+:.*$//' <<< "${selection}")"

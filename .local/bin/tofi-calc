@@ -7,15 +7,8 @@
 #
 # Usage: tofi-calc [expression]
 
-lock_file="${XDG_RUNTIME_DIR:-/tmp}/tofi-calc.lock"
-
-if [[ -f "${lock_file}" ]] && kill -0 "$(<"${lock_file}")" 2>/dev/null; then
-  pkill -x tofi
-  exit 0
-fi
-
-echo $$ > "${lock_file}"
-trap 'rm -f "${lock_file}"' EXIT
+source "$HOME/.local/lib/menu-lock.sh"
+menu_lock tofi-calc
 
 history_file="${XDG_STATE_HOME:-$HOME/.local/state}/tofi-calc-history"
 history_max=30
@@ -51,6 +44,7 @@ while true; do
 
   if [[ "${selection}" == "= "* ]]; then
     result="$(sed -E 's/^= (.*)   ‹.*›$/\1/' <<< "${selection}")"
+    menu_unlock  # wl-copy stays running as the clipboard owner
     printf '%s' "${result}" | wl-copy -n
     notify-send "Copied" "${result}"
     exit 0
