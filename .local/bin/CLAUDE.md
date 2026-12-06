@@ -1,0 +1,8 @@
+# Пикеры (перенесено из ~/CLAUDE.md, 2026-12-05)
+
+- `terminal-picker <script>`: запускает скрипт во всплывающем терминале и вставляет его stdout в окно, которое было в фокусе. Особые форматы результата: `#!autotype` (несколько вставок и клавиш подряд) и `#!open <path>`.
+- Хоткеи используют вариант, заданный в `local picker` в `init.lua`. Сейчас это `terminal-picker-kitty`, WezTerm-версия запасная.
+- Одновременно открыт только один popup (lock `$TMPDIR/terminal-picker.lock`). При коде выхода не 0 и не 130 приходит notification с хвостом stderr. Общие опции fzf задаются через `FZF_DEFAULT_OPTS` в самом picker.
+- **kitty-версия**: `kitten panel` (`~/.config/kitty/popup.conf`), процесс `kitty-quick-access.app` с `--single-instance --instance-group=terminal-picker`. Процесс держит скрытая keeper-панель. OmniWM панель не тайлит. Если keeper упал, следующий вызов его перезапускает. Сторож убивает зависший вызов через 2 с после записи статуса (остался со времён падений на kitty 0.49.2). В `popup.conf` стоит `auto_reload_config -1`, чтобы keeper не держал лишний `kitten __watch_conf__`. После обновления kitty или правки `popup.conf` перезапусти keeper: `pkill -f kitty-quick-access` (следующий вызов поднимет его сам) или `terminal-picker-kitty --warm`.
+- **WezTerm-версия**: `~/.config/wezterm/popup.lua`, процесс прогревается при загрузке Hammerspoon (`--warm`), окна открываются через `wezterm cli spawn`. Pid лежит в `$TMPDIR/terminal-picker.wezterm.pid`. Нужен `front_end = 'OpenGL'`: с WebGpu процесс копит GPU-память. Фокус задаётся явно через `omniwmctl window focus`.
+- `go-datagrip-mac` (Hyper+G): fzf по `~/.local/src/datagrip`. Enter открывает файл в nvim, Ctrl-O вставляет путь. Для `rg` обязателен `--no-config`: в конфиге включены цвет и гиперссылки.
