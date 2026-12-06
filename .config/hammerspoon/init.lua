@@ -119,7 +119,7 @@ bindHyper({ "shift" }, "H", function() omniwm("move-column", "left") end, true)
 bindHyper({ "shift" }, "L", function() omniwm("move-column", "right") end, true)
 
 -- Hyper+/ — палитра команд OmniWM, Hyper+Shift+/ — поиск по меню приложения
--- (как системный ⌘⇧/). Hyper+M занят под LOOP.
+-- (как системный ⌘⇧/).
 bindHyper("/", function() omniwm("open-command-palette") end)
 bindHyper({ "shift" }, "/", function() omniwm("open-menu-anywhere") end)
 
@@ -141,27 +141,17 @@ bindHyper({ "shift" }, "S", function()
 end)
 
 -- По bundle ID: имя приложения может зависеть от языка системы и версии.
--- Строка без точки — запуск по имени (bundle ID ещё не известен).
 local apps = {
 	w = "com.vivaldi.Vivaldi",
 	o = "net.kovidgoyal.kitty",
 	v = "com.vivaldi.Vivaldi",
 	t = "ru.keepcoder.Telegram",
 	c = "com.TickTick.task.mac",
-	-- TODO(LOOP): приложение не установлено, bundle ID неизвестен — пока по имени.
-	-- После установки: osascript -e 'id of app "LOOP"' и вписать ID вместо "LOOP".
-	m = "LOOP",
 }
 
 for key, app in pairs(apps) do
 	bindHyper(key, function()
-		local ok
-		if app:find("%.") then
-			ok = hs.application.launchOrFocusByBundleID(app)
-		else
-			ok = hs.application.launchOrFocus(app)
-		end
-		if not ok then hs.alert.show("not installed: " .. app) end
+		if not hs.application.launchOrFocusByBundleID(app) then hs.alert.show("not installed: " .. app) end
 	end)
 end
 
