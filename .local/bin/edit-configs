@@ -1,54 +1,65 @@
 #!/bin/bash
+# edit-configs - pick a config file and edit it.
+#
+# In a terminal: fzf, then the editor right there. Outside one (a keybinding):
+# omarchy-menu-select, then a new Omarchy terminal. Files you can't write
+# (/etc/...) open through sudoedit: the editor runs as you on a temp copy and
+# only the write-back is privileged, with the password asked in the terminal.
 
 CONFIG_FILES=(
-    "~/.zshrc"
-    "~/.config/shell/profile"
-    "~/.config/nvim/init.vim"
-    "~/.config/alacritty/alacritty.toml"
-    "~/.config/waybar/config"
-    "~/.config/waybar/style.css"
-    "~/.config/hypr/hyprland.conf"
-    "~/.config/hypr/hypridle.conf"
-    "~/.tmux.conf"
-    "~/.gitconfig"
-    "/etc/shadow"
-    "/etc/hosts"
-    "/etc/default/grub"
-    "/boot/grub/grub.cfg"
-    "/etc/pacman.conf"
-    "/etc/pacman.d/mirrorlist"
-    "/etc/mkinitcpio.conf"
-    "~/.ssh/known_hosts"
+  "$HOME/.config/zsh/.zshrc"
+  "$HOME/.config/zsh/.zprofile"
+  "$HOME/.config/shell/profile"
+  "$HOME/.config/shell/aliasrc"
+  "$HOME/.config/shell/bm-dirs"
+  "$HOME/.config/shell/bm-files"
+  "$HOME/.config/nvim/init.lua"
+  "$HOME/.config/kitty/kitty.conf"
+  "$HOME/.config/foot/foot.ini"
+  "$HOME/.config/hypr/hyprland.lua"
+  "$HOME/.config/hypr/bindings.lua"
+  "$HOME/.config/hypr/input.lua"
+  "$HOME/.config/hypr/monitors.lua"
+  "$HOME/.config/hypr/looknfeel.lua"
+  "$HOME/.config/hypr/autostart.lua"
+  "$HOME/.config/keyd/default.conf"
+  "$HOME/.config/git/config"
+  "$HOME/.ssh/config"
+  "/etc/hosts"
+  "/etc/pacman.conf"
+  "/etc/pacman.d/mirrorlist"
+  "/etc/mkinitcpio.conf"
+  "/etc/default/limine"
 )
 
-TMP_FILE=$(mktemp)
-
+# Shown with ~ instead of $HOME; missing files are left out.
+options=()
 for file in "${CONFIG_FILES[@]}"; do
-    expanded_file="${file//\~/$HOME}"
-    if [[ -f "$expanded_file" ]]; then
-        echo "$expanded_file" >> "$TMP_FILE"
-    fi
+  [[ -f $file ]] && options+=("${file/#"$HOME"/\~}")
 done
 
-if [[ ! -s "$TMP_FILE" ]]; then
-    echo "Нет доступных config-файлов"
-    rm "$TMP_FILE"
-    exit 1
+if (( ${#options[@]} == 0 )); then
+  echo "Нет доступных config-файлов" >&2
+  exit 1
 fi
 
-#SELECTED_FILE=$(cat "$TMP_FILE" | tofi --prompt "Config: " --width 80% --height 60%)
-SELECTED_FILE=$(cat "$TMP_FILE" | fzf)
-
-rm "$TMP_FILE"
-
-if [[ "$SELECTED_FILE" = "" ]]; then
-    exit 0
-fi
-
-#if [[ -n "$SELECTED_FILE" && -f "$SELECTED_FILE" ]] && [ "$TERM" != "dumb" ]; then
-if [[ -n "$SELECTED_FILE" && -f "$SELECTED_FILE" ]] && [ "$TERM" == "xterm-kitty" ]; then
-    ${EDITOR:-nvim} "$SELECTED_FILE"
+if [[ -t 0 && -t 1 ]]; then
+  selected=$(printf '%s\n' "${options[@]}" | fzf --prompt "Config: ")
 else
-    #kitty -e ${EDITOR:-vi} ${SELECTED_FILE}
-    sudo -A $TERMINAL -e ${EDITOR:-nvim} ${SELECTED_FILE}
+  selected=$(omarchy-menu-select "Config" "${options[@]}")
+fi
+[[ -n $selected ]] || exit 0
+
+file="${selected/#\~/$HOME}"
+
+if [[ -w $file ]]; then
+  cmd=("${EDITOR:-nvim}" "$file")
+else
+  cmd=(sudoedit "$file")
+fi
+
+if [[ -t 0 && -t 1 ]]; then
+  exec "${cmd[@]}"
+else
+  exec omarchy-launch-terminal "${cmd[@]}"
 fi
