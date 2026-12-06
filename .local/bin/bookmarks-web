@@ -1,7 +1,7 @@
 #!/bin/bash
 
 main_file="$HOME/.local/src/datagrip/bookmarks-web.txt"
-browser="vivaldi"
+browser="omarchy-launch-browser"
 
 hypr-switch-en
 
