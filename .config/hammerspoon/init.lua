@@ -211,3 +211,6 @@ textChooser = require("text_chooser")
 pasteText = textChooser.pasteText
 
 bindHyper("X", textChooser.show)
+
+-- Раскладка по приложениям (input_by_app.lua). Глобальный — для hs -c.
+inputByApp = require("input_by_app")
