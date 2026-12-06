@@ -53,9 +53,10 @@ hl.config({
 hl.config({
   misc = {
     -- Variable refresh rate: 0 = off, 1 = always, 2 = fullscreen only,
-    -- 3 = fullscreen with video/game content. eDP-1 supports 30-120 Hz,
-    -- so a static screen drops its refresh rate and saves battery.
-    vrr = 1,
+    -- 3 = fullscreen with video/game content. vrr = 1 makes the eDP-1
+    -- panel flicker on a static screen (refresh drops to 48 Hz), so keep
+    -- VRR to fullscreen only.
+    vrr = 2,
   },
 })
 
