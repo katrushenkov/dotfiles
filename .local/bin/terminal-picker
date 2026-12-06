@@ -350,7 +350,7 @@ status_file="$work_dir/status"
 # answers instantly and is exact: it can stack several windows of the same app
 # in one tabbed column, and they all report the same pid/position to System
 # Events. The System Events query costs 100-200 ms, so it only runs without
-# OmniWM's IPC (omniwmctl, ~/.config/omniwm/settings.toml ipcEnabled).
+# OmniWM's IPC (omniwmctl, ~/.config/omniwm/settings.luau ipcEnabled).
 prev_omni_id="" prev_pid="" prev_win_x="" prev_win_y=""
 if command -v omniwmctl >/dev/null 2>&1; then
     read -r prev_omni_id prev_pid prev_win_x prev_win_y <<<"$(

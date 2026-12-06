@@ -53,15 +53,21 @@ emit_default_autotype() {
 
 # Custom ':autotype' field: a word sequence, same vocabulary as the original.
 emit_custom_autotype() {
-    local word value
+    local word value otp=""
+    # Read the OTP up front: die inside $(...) would only end the subshell,
+    # and an empty value would be pasted with exit status 0.
+    case " $autotype_spec " in
+        *" :otp "*) otp="$(otp_value)" || exit 1 ;;
+    esac
     printf '#!autotype\n'
+    set -f  # split into words below, but no globbing of e.g. "*"
     for word in $autotype_spec; do  # unquoted on purpose: split into words
         case "$word" in
             :delay) printf 'delay 1\n' ;;
             :tab)   printf 'key tab\n' ;;
             :space) printf 'key space\n' ;;
             :enter) printf 'key return\n' ;;
-            :otp)   emit_paste "$(otp_value)" ;;
+            :otp)   emit_paste "$otp" ;;
             path|basename|filename) emit_paste "${name##*/}" ;;
             "$USERKEY")    emit_paste "$username" ;;
             pass|password) emit_paste "$password" ;;
@@ -127,7 +133,7 @@ case "$field" in
         exit 0
         ;;
     password) value="$password" ;;
-    otp)      value="$(otp_value)" ;;
+    otp)      value="$(otp_value)" || exit 1 ;;
     "$USERKEY") value="$username" ;;
     *)        value="$(field_value "$field")" ;;
 esac
