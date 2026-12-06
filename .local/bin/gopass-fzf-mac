@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Pick a gopass entry and one of its fields with fzf, print the value to stdout.
-# macOS port of gopass-autotype: no wtype, the wrapper does the pasting.
+# macOS port of gopass-menu: no wtype, the wrapper does the pasting.
 #
 #   terminal-picker --clear-after 45 gopass-fzf-mac
 #
