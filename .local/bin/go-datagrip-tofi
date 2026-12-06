@@ -20,7 +20,7 @@ if [[ -s "${cache_file}" ]]; then
   # check, just strip the base dir prefix back off and hand the rest
   # straight to the menu.
   selection="$(sed -E "s#^${datagrip_dir}/##" "${cache_file}" \
-    | tofi-dmenu -t everforest -p "Go")"
+    | tofi-dmenu -t gruvbox -p "Go")"
 else
   skip_dirs=(2ch-scripts unnecessary sc)
 
@@ -47,7 +47,7 @@ else
             echo "📄 ${item}"
           fi
         done \
-      | tofi-dmenu -t everforest -p "Go"
+      | tofi-dmenu -t gruvbox -p "Go"
   )"
 fi
 

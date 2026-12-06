@@ -37,7 +37,7 @@ if ! $all; then
 fi
 
 selection="$(cd "${datagrip_dir}" && rg "${rg_args[@]}" \
-  | tofi-dmenu -t everforest -p "Grep")"
+  | tofi-dmenu -t gruvbox -p "Grep")"
 
 [[ -n "${selection}" ]] || exit 0
 
