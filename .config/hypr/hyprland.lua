@@ -92,11 +92,19 @@ hl.on("monitor.removed", function(monitor)
   hl.timer(function() sync_app_workspaces(name) end, { type = "oneshot", timeout = 1 })
 end)
 
--- go-datagrip-tofi: open its terminal floating, centered, at 80% of the screen.
-o.window("org.omarchy.datagrip-go", { float = true, center = true, size = { "(monitor_w*0.8)", "(monitor_h*0.8)" } })
+-- go-datagrip: open its terminal floating, centered, at 80% of the screen,
+-- without the Omarchy titlebar (hyprbars) floating windows get.
+o.window("org.omarchy.datagrip-go", {
+  float = true,
+  center = true,
+  size = { "(monitor_w*0.8)", "(monitor_h*0.8)" },
+  ["hyprbars:no_bar"] = true,
+})
 
 -- NVIDIA: GTK4's default Vulkan renderer draws black windows (Transmission, Nautilus); use OpenGL.
 hl.env("GSK_RENDERER", "ngl")
 
 -- pypr scratchpad terminal (foot --app-id foot-dropterm): tag it like other terminals.
 o.window("foot-dropterm", { tag = "+terminal" })
+-- No Omarchy titlebar (hyprbars) on the scratchpad, though it floats.
+hl.window_rule({ match = { class = "^foot-dropterm$" }, ["hyprbars:no_bar"] = true })

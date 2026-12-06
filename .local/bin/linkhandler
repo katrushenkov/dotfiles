@@ -1,65 +1,122 @@
-#!/bin/sh
-
 #!/bin/bash
+# linkhandler - open a URL (argument, or the primary selection) the right way:
+# video links offer yt-dlp/mpv, media and documents are downloaded and opened,
+# local files go to the editor, anything else to the browser.
+
+# Expand $VAR, ${VAR} and ${VAR:-default} in a string without eval, so a line
+# in bm-dirs can't run commands.
+expand_vars() {
+  local s=$1 out="" name def has_def val
+  while [[ $s == *'$'* ]]; do
+    if [[ $s =~ ^([^$]*)\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}(.*)$ ]]; then
+      out+=${BASH_REMATCH[1]}
+      name=${BASH_REMATCH[2]}
+      has_def=${BASH_REMATCH[3]}
+      def=${BASH_REMATCH[4]}
+      s=${BASH_REMATCH[5]}
+      val=${!name:-}
+      if [[ -z $val && -n $has_def ]]; then
+        val=$(expand_vars "$def")
+      fi
+    elif [[ $s =~ ^([^$]*)\$([A-Za-z_][A-Za-z0-9_]*)(.*)$ ]]; then
+      out+=${BASH_REMATCH[1]}
+      name=${BASH_REMATCH[2]}
+      s=${BASH_REMATCH[3]}
+      val=${!name:-}
+    else
+      break
+    fi
+    out+=$val
+  done
+  printf '%s' "$out$s"
+}
+
+# "key -> path" lines from bm-dirs: "key  path  # comment".
+bookmark_dirs() {
+  local bmdirs="${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-dirs" line key path
+  [[ -r $bmdirs ]] || return 0
+  while IFS= read -r line || [[ -n $line ]]; do
+    line=${line%%#*}
+    read -r key path <<<"$line"
+    [[ -n $key && -n $path ]] || continue
+    printf '%s -> %s\n' "$key" "$(expand_vars "$path")"
+  done <"$bmdirs"
+}
+
+# Download $1 to a temp dir and open it with $2..., in the background.
+fetch_and_open() {
+  local url=$1 name dir
+  shift
+  name=${url%%[?#]*}
+  name=${name##*/}
+  name=${name//%20/ }
+  (
+    dir=$(mktemp -d "${TMPDIR:-/tmp}/linkhandler.XXXXXX") || exit 1
+    if curl -fsSL -o "$dir/$name" "$url"; then
+      "$@" "$dir/$name" >/dev/null 2>&1
+    else
+      notify-send "linkhandler" "Download failed: $url"
+    fi
+  ) &
+}
 
 OS="$(uname -s)"
 
-if [[ "${OS}" == "Linux"* ]]; then
+if [[ $OS == "Linux"* ]]; then
 
   hypr-switch-en
 
-  if [ -z "$1" ]; then
-  	url="$(wl-paste --primary)"
+  if [[ -z ${1:-} ]]; then
+    url="$(wl-paste --primary)"
   else
-  	url="$1"
+    url="$1"
   fi
- 
+
   case "$url" in
-  	*mkv|*webm|*mp4|*youtube.com/watch*|*youtube.com/playlist*|*youtube.com/shorts*|*youtu.be*|*hooktube.com*|*bitchute.com*|*videos.lukesmith.xyz*|*odysee.com*)
+    *mkv | *webm | *mp4 | *youtube.com/watch* | *youtube.com/playlist* | *youtube.com/shorts* | *youtu.be* | *hooktube.com* | *bitchute.com* | *videos.lukesmith.xyz* | *odysee.com*)
       selection=$(omarchy-menu-select "Action…" "yta-opus" "ytv-360" "mpv") || exit 0
 
-     case "$selection" in
-      "yta-opus"|"ytv-360")
-        bmdirs="${XDG_CONFIG_HOME:-$HOME/.config}/shell/bm-dirs"
-        dir_options=$(eval "echo \"$(cat "$bmdirs" 2>/dev/null)\"" | awk '
-          !/^[[:space:]]*#/ && !/^[[:space:]]*$/ {
-            line=$0
-            sub(/[[:space:]]*#.*$/,"",line)
-            match(line, /^[^[:space:]]+/)
-            key=substr(line,RSTART,RLENGTH)
-            path=substr(line,RLENGTH+1)
-            gsub(/^[[:space:]]+/,"",path)
-            if (path != "") print key" -> "path
-          }')
+      case "$selection" in
+        "yta-opus" | "ytv-360")
+          dir_options=$(bookmark_dirs)
+          if [[ -n $dir_options ]]; then
+            dir_selection=$(omarchy-menu-select "Download to…" <<<"$dir_options") || exit 0
+            download_dir="${dir_selection#* -> }"
+          else
+            download_dir="$HOME"
+          fi
 
-        if [ -n "$dir_options" ]; then
-          dir_selection=$(printf '%s\n' "$dir_options" | omarchy-menu-select "Download to…") || exit 0
-          download_dir="${dir_selection#* -> }"
-        else
-          download_dir="$HOME"
-        fi
-
-        case "$selection" in
-         "yta-opus") omarchy-launch-terminal yt-dlp -c --extract-audio --audio-format opus --output "%(title)s.%(ext)s" -P "$download_dir" "$url" ;;
-         "ytv-360") omarchy-launch-terminal yt-dlp -c -f 18 --output "%(title)s.%(ext)s" -P "$download_dir" "$url" ;;
-        esac ;;
-      "mpv") setsid -f mpv -quiet "$url" >/dev/null 2>&1 ;;
-     esac ;;
-  	*png|*jpg|*jpe|*jpeg|*gif|*webp)
-  		curl -sL "$url" > "/tmp/$(echo "$url" | sed "s/.*\///;s/%20/ /g")" && imv -f "/tmp/$(echo "$url" | sed "s/.*\///;s/%20/ /g")"  >/dev/null 2>&1 & ;;
-  	*pdf|*cbz|*cbr)
-  		curl -sL "$url" > "/tmp/$(echo "$url" | sed "s/.*\///;s/%20/ /g")" && zathura "/tmp/$(echo "$url" | sed "s/.*\///;s/%20/ /g")"  >/dev/null 2>&1 & ;;
-  	*mp3|*flac|*opus|*mp3?source*)
-  		setsid -f mpv -quiet "$url" >/dev/null 2>&1 ;;
-  	*)
-  		[ -f "$url" ] && setsid -f "$TERMINAL" -e "$EDITOR" "$url" >/dev/null 2>&1 || setsid -f "$BROWSER" "$url" >/dev/null 2>&1
+          case "$selection" in
+            "yta-opus") omarchy-launch-terminal yt-dlp -c --extract-audio --audio-format opus --output "%(title)s.%(ext)s" -P "$download_dir" "$url" ;;
+            "ytv-360") omarchy-launch-terminal yt-dlp -c -f 18 --output "%(title)s.%(ext)s" -P "$download_dir" "$url" ;;
+          esac
+          ;;
+        "mpv") setsid -f mpv -quiet "$url" >/dev/null 2>&1 ;;
+      esac
+      ;;
+    *png | *jpg | *jpe | *jpeg | *gif | *webp)
+      fetch_and_open "$url" xdg-open
+      ;;
+    *pdf | *cbz | *cbr)
+      fetch_and_open "$url" zathura
+      ;;
+    *mp3 | *flac | *opus | *mp3?source*)
+      setsid -f mpv -quiet "$url" >/dev/null 2>&1
+      ;;
+    *)
+      if [[ -f $url ]]; then
+        omarchy-launch-editor "$url"
+      else
+        omarchy-launch-browser "$url"
+      fi
+      ;;
   esac
 
-elif [[ "${OS}" == "Darwin"* ]]; then
+elif [[ $OS == "Darwin"* ]]; then
 
   previous_app=$(osascript -e 'tell application "System Events" to get name of first application process whose frontmost is true')
 
-  /opt/homebrew/bin/rg -v '^#' ~/.local/src/datagrip/snippets | grep -v "^$" | $HOME/.local/bin/dmenu-raycast | awk -F ' #' '{printf "%s", $1}' | pbcopy -
+  /opt/homebrew/bin/rg -v '^#|^$' "$HOME/.local/src/datagrip/snippets" | "$HOME/.local/bin/dmenu-raycast" | awk -F ' #' '{printf "%s", $1}' | pbcopy -
 
   # Возвращаем фокус к предыдущему приложению
   osascript <<EOF
@@ -72,4 +129,3 @@ elif [[ "${OS}" == "Darwin"* ]]; then
 EOF
 
 fi
-

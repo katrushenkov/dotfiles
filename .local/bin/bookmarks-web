@@ -1,13 +1,13 @@
 #!/bin/bash
 
 main_file="$HOME/.local/src/datagrip/bookmarks-web.txt"
-browser="vivaldi"
+browser="omarchy-launch-browser"
 
 hypr-switch-en
 
 # tofi-dmenu opens on the focused monitor by itself (--output).
-menu() { tofi-dmenu -p "$1: " -W "${2:-800}" -H "${3:-300}"; }
-text_input() { tofi-dmenu -r -p "$1: " </dev/null; }
+menu() { tofi-dmenu -t gruvbox -p "$1: " -W "${2:-800}" -H "${3:-300}"; }
+text_input() { tofi-dmenu -t gruvbox -r -p "$1: " </dev/null; }
 
 format_lines() { awk -F'|' 'NF {printf "%-50s %-30s %s\n", $1, $2, $3}'; }
 

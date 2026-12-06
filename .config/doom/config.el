@@ -195,9 +195,12 @@
         appt-delete-window-function #'ignore)
   (appt-activate 1)
   (defun +org-refresh-appt ()
-    (org-agenda-to-appt t))
-  (+org-refresh-appt)
+    ;; Keep "No event to add" / "Added N events" out of the echo area
+    ;; (they still land in *Messages*).
+    (let ((inhibit-message t))
+      (org-agenda-to-appt t)))
   ;; Cancel the previous timer so config reloads don't stack them.
+  ;; First tick runs right away, so no separate initial refresh.
   (when (timerp +org-appt-timer) (cancel-timer +org-appt-timer))
   (setq +org-appt-timer (run-at-time nil (* 10 60) #'+org-refresh-appt))
   (add-hook 'org-capture-after-finalize-hook #'+org-refresh-appt)
@@ -548,6 +551,17 @@
          :desc "Decrypt entry"                 "d" #'org-decrypt-entry
          :desc "Encrypt all entries in buffer" "E" #'org-encrypt-entries
          :desc "Decrypt all entries in buffer" "D" #'org-decrypt-entries)))
+
+;; evil-org's aR/ar start at (min (region-beginning) element-begin), and
+;; region-beginning reads the stale mark in normal state: yaR/daR grabbed
+;; everything from the last jump (gg, search) down. Use the mark only when
+;; a region is really active (visual vaR extension keeps working).
+(after! evil-org
+  (defadvice! +evil-org-select-an-element-ignore-stale-mark-a (element)
+    :override #'evil-org-select-an-element
+    (let ((beg (org-element-property :begin element)))
+      (list (if (region-active-p) (min (region-beginning) beg) beg)
+            (org-element-property :end element)))))
 
 ;; evil-collection drops vanilla's `v a'/`v A'. Only `v A' shows entries
 ;; archived with `SPC m A' (they move to the archive file).

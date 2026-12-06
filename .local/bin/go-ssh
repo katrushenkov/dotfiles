@@ -1,20 +1,10 @@
 #!/bin/bash
 
-function go-ssh () {
-local selected_line=$(grep -v '^\s*$' ~/.local/src/datagrip/hosts | omarchy-menu-select "Host:" -- --width 1100 --height 720)
+selected=$(grep -v '^\s*$' ~/.local/src/datagrip/hosts \
+  | omarchy-menu-select "Host:" -- --width 1100 --height 720) || exit 0
 
-  if [ -n "$selected_line" ]; then
-        if [[ "$selected_line" == *">"* ]]; then
-            selected_host="${selected_line#*>}"
-            # Убираем возможные пробелы в начале
-            selected_host="${selected_host## }"
-        else
-            # Если разделитель не найден, используем всю строку
-            selected_host="$selected_line"
-        fi
+# "label > command": run the part after ">", or the whole line if there is none.
+cmd=${selected#*>}
+cmd=${cmd#"${cmd%%[![:space:]]*}"}  # trim leading whitespace
 
-    omarchy-launch-terminal bash -c "${selected_host}"
-  fi
-}
-
-go-ssh
+omarchy-launch-terminal bash -c "$cmd"

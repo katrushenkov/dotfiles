@@ -168,16 +168,10 @@ run_query() {
 }
 
 main() {
-  local lock_file="${XDG_RUNTIME_DIR:-/tmp}/tofi-currency.lock"
   local rates_date prompt selection value age_days
 
-  if [[ -f "${lock_file}" ]] && kill -0 "$(<"${lock_file}")" 2>/dev/null; then
-    pkill -x tofi
-    exit 0
-  fi
-
-  echo $$ > "${lock_file}"
-  trap 'rm -f "${lock_file}"' EXIT
+  source "$HOME/.local/lib/menu-lock.sh"
+  menu_lock tofi-currency
 
   mkdir -p "${cache_dir}" "$(dirname -- "${history_file}")"
   touch "${history_file}"
@@ -186,7 +180,8 @@ main() {
   if ! rates_valid; then
     fetch_rates || { notify-send "tofi-currency" "Не удалось загрузить курсы"; exit 1; }
   elif [[ -n "$(find "${rates_file}" -mmin +360)" ]]; then
-    fetch_rates >/dev/null 2>&1 &
+    # Close the lock descriptor: the refresh must not hold the lock.
+    fetch_rates >/dev/null 2>&1 {MENU_LOCK_FD}>&- &
     disown
   fi
 
@@ -208,6 +203,7 @@ main() {
     case "${selection}" in
       "= "*)
         value="$(sed -E 's/^= ([0-9 .]+) .*/\1/; s/ //g' <<< "${selection}")"
+        menu_unlock  # wl-copy stays running as the clipboard owner
         printf '%s' "${value}" | wl-copy -n
         notify-send "Copied" "${selection#= }"
         exit 0

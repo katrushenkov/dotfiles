@@ -1,6 +1,6 @@
 local sc = os.getenv("HOME") .. "/.local/bin/"
 
-o.rebind("SUPER + G", "Search digital brain", hl.dsp.exec_cmd(sc .. "go-datagrip-tofi"))
+o.rebind("SUPER + G", "Search digital brain", hl.dsp.exec_cmd(sc .. "go-datagrip"))
 
 o.rebind("SUPER + SHIFT + G", "Grep digital brain", hl.dsp.exec_cmd(sc .. "tofi-grep-notes"))
 o.rebind("SUPER + A", "Linkhandler", hl.dsp.exec_cmd(sc .. "linkhandler"))
@@ -8,9 +8,9 @@ o.rebind("SUPER + A", "Linkhandler", hl.dsp.exec_cmd(sc .. "linkhandler"))
 o.rebind("SUPER + D", "Omarchy menu", { menu = "apps" })
 o.bind("SUPER + R", "Run (PATH executables)", hl.dsp.exec_cmd("tofi --mode run"))
 
-o.rebind("SUPER + P", "Gopass autotype", hl.dsp.exec_cmd(sc .. "gopass-autotype"))
+o.rebind("SUPER + P", "Gopass autotype", hl.dsp.exec_cmd(sc .. "gopass-menu"))
 o.rebind("SUPER + I", "Snippets yank", hl.dsp.exec_cmd(sc .. "snippets-yank"))
-o.rebind("SUPER + SHIFT + I", "Snippets files" , hl.dsp.exec_cmd(sc .. "snippets-files-tofi"))
+o.rebind("SUPER + SHIFT + I", "Snippets files" , hl.dsp.exec_cmd(sc .. "snippets-files"))
 
 o.bind("SUPER + B", "Search bookmarks", hl.dsp.exec_cmd(sc .. "bookmarks-web -s"))
 o.rebind("SUPER + SHIFT + B", "Search bookmarks by tag", hl.dsp.exec_cmd(sc .. "bookmarks-web -st"))
@@ -30,8 +30,8 @@ o.rebind("SUPER + T", "File manager (cwd)", { omarchy = "nautilus-cwd" })
 
 o.rebind("SUPER + W", "Browser", { focus = "vivaldi", launch = "omarchy-launch-browser" })
 
-o.bind("XF86Tools", "Search digital brain (CapsLock+G)", hl.dsp.exec_cmd(sc .. "go-datagrip-tofi"))
-o.bind("XF86Launch5", "TODO (CapsLock+V)", { focus = "vivaldi", launch = "omarchy-launch-browser" })
+o.bind("XF86Tools", "Search digital brain (CapsLock+G)", hl.dsp.exec_cmd(sc .. "go-datagrip"))
+o.bind("XF86Launch5", "Browser (CapsLock+V)", { focus = "vivaldi", launch = "omarchy-launch-browser" })
 o.bind("XF86Launch6", "Telegram (CapsLock+T)", { focus = "telegram", launch = "Telegram" })
 o.bind("XF86Launch7", "TODO (CapsLock+M)", hl.dsp.exec_cmd("TODO: command for CapsLock+M"))
 o.bind("XF86Launch8", "Emacs (CapsLock+E)",
@@ -44,7 +44,7 @@ o.bind("XF86Shop", "Command palette (CapsLock+D)", hl.dsp.exec_cmd("omarchy-menu
 o.bind("XF86Game", "Herdr (CapsLock+A)", { tui = "herdr", focus = true })
 o.bind("XF86Go", "Terminal (CapsLock+Return)", o.launch_terminal())
 o.bind("XF86Messenger", "Snippets yank (CapsLock+I)", hl.dsp.exec_cmd(sc .. "snippets-yank"))
-o.bind("XF86Documents", "Gopass autotype (CapsLock+P)", hl.dsp.exec_cmd(sc .. "gopass-autotype"))
+o.bind("XF86Documents", "Gopass autotype (CapsLock+P)", hl.dsp.exec_cmd(sc .. "gopass-menu"))
 o.bind("XF86Mail", "Search bookmarks (CapsLock+B)", hl.dsp.exec_cmd(sc .. "bookmarks-web -s"))
 o.bind("XF86Phone", "Focus on left window (CapsLock+H)", hl.dsp.focus({ direction = "l" }))
 o.bind("XF86WWW", "Focus on right window (CapsLock+L)", hl.dsp.focus({ direction = "r" }))
