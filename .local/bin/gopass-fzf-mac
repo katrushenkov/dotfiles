@@ -91,7 +91,7 @@ entries="$(gopass ls -f)" || die "cannot list the gopass store"
 
 name="$(printf '%s\n' "$entries" | pick Pass)" || exit 0
 [[ -n "$name" ]] || exit 0
-printf '%s\n' "$entries" | grep -qxF -- "$name" || die "no such entry: $name"
+grep -qxF -- "$name" <<<"$entries" || die "no such entry: $name"
 
 # --nosync: an autosync round trip would stall the popup on the network.
 secret="$(gopass show -n -f --nosync -- "$name")" || die "cannot decrypt: $name"
@@ -113,7 +113,7 @@ options="$AUTOKEY
 password"
 [[ -n "$keys" ]] && options="$options$(printf '\n%s' "$keys")"
 # No user field? The entry name is the usual login, offer it as one.
-printf '%s\n' "$keys" | grep -qix "$USERKEY" || options="$options
+grep -qix "$USERKEY" <<<"$keys" || options="$options
 $USERKEY"
 case "$secret" in
     *otpauth://*) options="$options
