@@ -8,7 +8,7 @@ o.rebind("SUPER + A", "Linkhandler", hl.dsp.exec_cmd(sc .. "linkhandler"))
 o.rebind("SUPER + D", "Omarchy menu", { menu = "apps" })
 o.bind("SUPER + R", "Run (PATH executables)", hl.dsp.exec_cmd("tofi --mode run"))
 
-o.rebind("SUPER + P", "Gopass autotype", hl.dsp.exec_cmd(sc .. "gopass-autotype"))
+o.rebind("SUPER + P", "Gopass autotype", hl.dsp.exec_cmd(sc .. "gopass-menu"))
 o.rebind("SUPER + I", "Snippets yank", hl.dsp.exec_cmd(sc .. "snippets-yank"))
 o.rebind("SUPER + SHIFT + I", "Snippets files" , hl.dsp.exec_cmd(sc .. "snippets-files-tofi"))
 
@@ -44,7 +44,7 @@ o.bind("XF86Shop", "Command palette (CapsLock+D)", hl.dsp.exec_cmd("omarchy-menu
 o.bind("XF86Game", "Herdr (CapsLock+A)", { tui = "herdr", focus = true })
 o.bind("XF86Go", "Terminal (CapsLock+Return)", o.launch_terminal())
 o.bind("XF86Messenger", "Snippets yank (CapsLock+I)", hl.dsp.exec_cmd(sc .. "snippets-yank"))
-o.bind("XF86Documents", "Gopass autotype (CapsLock+P)", hl.dsp.exec_cmd(sc .. "gopass-autotype"))
+o.bind("XF86Documents", "Gopass autotype (CapsLock+P)", hl.dsp.exec_cmd(sc .. "gopass-menu"))
 o.bind("XF86Mail", "Search bookmarks (CapsLock+B)", hl.dsp.exec_cmd(sc .. "bookmarks-web -s"))
 o.bind("XF86Phone", "Focus on left window (CapsLock+H)", hl.dsp.focus({ direction = "l" }))
 o.bind("XF86WWW", "Focus on right window (CapsLock+L)", hl.dsp.focus({ direction = "r" }))
