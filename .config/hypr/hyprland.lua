@@ -92,7 +92,7 @@ hl.on("monitor.removed", function(monitor)
   hl.timer(function() sync_app_workspaces(name) end, { type = "oneshot", timeout = 1 })
 end)
 
--- go-datagrip-tofi: open its terminal floating, centered, at 80% of the screen,
+-- go-datagrip: open its terminal floating, centered, at 80% of the screen,
 -- without the Omarchy titlebar (hyprbars) floating windows get.
 o.window("org.omarchy.datagrip-go", {
   float = true,

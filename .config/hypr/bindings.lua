@@ -1,6 +1,6 @@
 local sc = os.getenv("HOME") .. "/.local/bin/"
 
-o.rebind("SUPER + G", "Search digital brain", hl.dsp.exec_cmd(sc .. "go-datagrip-tofi"))
+o.rebind("SUPER + G", "Search digital brain", hl.dsp.exec_cmd(sc .. "go-datagrip"))
 
 o.rebind("SUPER + SHIFT + G", "Grep digital brain", hl.dsp.exec_cmd(sc .. "tofi-grep-notes"))
 o.rebind("SUPER + A", "Linkhandler", hl.dsp.exec_cmd(sc .. "linkhandler"))
@@ -10,7 +10,7 @@ o.bind("SUPER + R", "Run (PATH executables)", hl.dsp.exec_cmd("tofi --mode run")
 
 o.rebind("SUPER + P", "Gopass autotype", hl.dsp.exec_cmd(sc .. "gopass-menu"))
 o.rebind("SUPER + I", "Snippets yank", hl.dsp.exec_cmd(sc .. "snippets-yank"))
-o.rebind("SUPER + SHIFT + I", "Snippets files" , hl.dsp.exec_cmd(sc .. "snippets-files-tofi"))
+o.rebind("SUPER + SHIFT + I", "Snippets files" , hl.dsp.exec_cmd(sc .. "snippets-files"))
 
 o.bind("SUPER + B", "Search bookmarks", hl.dsp.exec_cmd(sc .. "bookmarks-web -s"))
 o.rebind("SUPER + SHIFT + B", "Search bookmarks by tag", hl.dsp.exec_cmd(sc .. "bookmarks-web -st"))
@@ -30,7 +30,7 @@ o.rebind("SUPER + T", "File manager (cwd)", { omarchy = "nautilus-cwd" })
 
 o.rebind("SUPER + W", "Browser", { focus = "vivaldi", launch = "omarchy-launch-browser" })
 
-o.bind("XF86Tools", "Search digital brain (CapsLock+G)", hl.dsp.exec_cmd(sc .. "go-datagrip-tofi"))
+o.bind("XF86Tools", "Search digital brain (CapsLock+G)", hl.dsp.exec_cmd(sc .. "go-datagrip"))
 o.bind("XF86Launch5", "Browser (CapsLock+V)", { focus = "vivaldi", launch = "omarchy-launch-browser" })
 o.bind("XF86Launch6", "Telegram (CapsLock+T)", { focus = "telegram", launch = "Telegram" })
 o.bind("XF86Launch7", "TODO (CapsLock+M)", hl.dsp.exec_cmd("TODO: command for CapsLock+M"))
