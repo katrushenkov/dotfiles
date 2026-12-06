@@ -30,13 +30,16 @@ local function run(path, ...)
 	util.task(path, { ... })
 end
 
--- Чем показывать popup пикеров: "terminal-picker" (WezTerm) или
--- "terminal-picker-kitty" (kitten panel). Опции и скрипты у обоих одинаковые.
-local picker = bin("terminal-picker-kitty")
+-- Чем показывать popup пикеров (terminal-picker --backend): "kitty"
+-- (kitten panel) или "wezterm" (окно WezTerm). Опции и скрипты у обоих одинаковые.
+local PICKER_BACKEND = "kitty"
+local function pick(...)
+	run(bin("terminal-picker"), "--backend", PICKER_BACKEND, ...)
+end
 
 -- Держать терминал для popup'ов запущенным заранее: окно в уже работающем
 -- процессе открывается за десятки мс вместо холодного старта.
-run(picker, "--warm")
+pick("--warm")
 
 -- Перезагрузка с подтверждением. Кнопка по умолчанию (Return) — "Отмена",
 -- чтобы случайный ⌘F11 + Enter не перезагрузил машину.
@@ -50,7 +53,7 @@ hs.hotkey.bind({ "cmd" }, "F11", function()
 end)
 
 bindHyper("G", function()
-	run(picker, bin("go-datagrip-mac"))
+	pick(bin("go-datagrip-mac"))
 end)
 
 -- Doom Emacs с mac-конфигом: doom-mac задаёт DOOMDIR при запуске.
@@ -60,11 +63,11 @@ bindHyper("E", function()
 end)
 
 bindHyper("I", function()
-	run(picker, bin("snippets-fzf-mac"))
+	pick(bin("snippets-fzf-mac"))
 end)
 
 bindHyper("P", function()
-	run(picker, "--clear-after", "45", bin("gopass-fzf-mac"))
+	pick("--clear-after", "45", bin("gopass-fzf-mac"))
 end)
 
 -- Раскладки для Hyper+Space и Hyper+B (source ID не зависят от языка системы).
@@ -73,13 +76,13 @@ local layouts = { "com.apple.keylayout.US", "com.apple.keylayout.Russian" }
 bindHyper("B", function()
 	hs.keycodes.currentSourceID(layouts[1])
 	-- --no-restore: скрипт сам открывает браузер и владеет фокусом
-	run(picker, "--no-restore", bin("bookmarks-web-mac"), "-s")
+	pick("--no-restore", bin("bookmarks-web-mac"), "-s")
 end)
 
 -- Сначала тег, потом закладка (как Super+Shift+B на Linux)
 bindHyper({ "shift" }, "B", function()
 	hs.keycodes.currentSourceID(layouts[1])
-	run(picker, "--no-restore", bin("bookmarks-web-mac"), "-st")
+	pick("--no-restore", bin("bookmarks-web-mac"), "-st")
 end)
 
 -- Переключение раскладки напрямую, без системного шортката.
