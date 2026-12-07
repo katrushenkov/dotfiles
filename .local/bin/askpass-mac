@@ -1,3 +1,33 @@
 #!/bin/bash
+# GUI password prompt for sudo -A (SUDO_ASKPASS) and ssh (SSH_ASKPASS).
+#
+# The prompt text comes as $1 (sudo and ssh pass it there). With
+# SSH_ASKPASS_PROMPT=confirm ssh only wants yes/no, so no input field.
+# Cancel or a 60 s timeout exits non-zero with nothing on stdout.
+#
+# Plain osascript, not System Events: that would need an Automation
+# permission per calling app. The prompt goes in as argv, so quotes in it
+# can't break the AppleScript.
 
-osascript -e 'Tell application "System Events" to display dialog "Enter your password:" default answer "" with hidden answer' -e 'text returned of result' 2>/dev/null
+prompt="${1:-Password:}"
+
+if [[ "${SSH_ASKPASS_PROMPT:-}" == confirm ]]; then
+    exec osascript - "$prompt" >/dev/null 2>&1 <<'EOF'
+on run argv
+    activate
+    set r to display dialog (item 1 of argv) with title "ssh" with icon caution ¬
+        buttons {"Cancel", "OK"} default button "OK" cancel button "Cancel" giving up after 60
+    if gave up of r then error number -128
+end run
+EOF
+fi
+
+exec osascript - "$prompt" 2>/dev/null <<'EOF'
+on run argv
+    activate
+    set r to display dialog (item 1 of argv) with title "Password" with icon caution ¬
+        default answer "" with hidden answer giving up after 60
+    if gave up of r then error number -128
+    return text returned of r
+end run
+EOF

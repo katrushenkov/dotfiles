@@ -1,25 +1,52 @@
 #!/bin/bash
+# go-datagrip - pick a file or directory in ~/.local/src/datagrip and open it:
+# a directory in yazi, a file in nvim, in a floating terminal (app-id
+# org.omarchy.datagrip-go, see ~/.config/hypr/hyprland.lua).
+#
+# Usage: go-datagrip [-l tofi|omarchy]
+#   -l  menu backend: tofi (default) or omarchy (omarchy-menu-select)
+#
+# The list comes from ~/.cache/go-datagrip when it is not empty; rebuild it by
+# hand with ~/.local/src/datagrip/go-datagrip-cache. Without it, fd walks the
+# tree on every run.
+
+launcher="tofi"
+while getopts "l:" opt; do
+  case "$opt" in
+    l) launcher="$OPTARG" ;;
+    *) exit 2 ;;
+  esac
+done
+
+case "$launcher" in
+  tofi | omarchy) ;;
+  *) echo "go-datagrip: unknown launcher: $launcher (expected tofi or omarchy)" >&2; exit 2 ;;
+esac
 
 source "$HOME/.local/lib/menu-lock.sh"
-menu_lock datagrip-go omarchy
+menu_lock go-datagrip "$launcher"
 
 hypr-switch-en
 
 datagrip_dir="$HOME/.local/src/datagrip"
 cache_file="$HOME/.cache/go-datagrip"
 
+# omarchy-menu-select passes the whole list as one exec argument, which Linux
+# caps at 128K: a list much bigger than the cached one won't open there.
+menu() {
+  case "$launcher" in
+    tofi) tofi-dmenu -t gruvbox -p "$1" ;;
+    omarchy) omarchy-menu-select "$1" -- --width 1792 --height 720 ;;
+  esac
+}
+
 if [[ -s "${cache_file}" ]]; then
-  # Cache built by go-datagrip-cache: skip the fd walk and the per-item -d
-  # check, just strip the base dir prefix back off (full paths push the JSON
-  # payload past the kernel's 128K single-arg limit that omarchy-menu-select's
-  # IPC call hits) and hand the rest straight to the menu.
-  selection="$(sed -E "s#^${datagrip_dir}/##" "${cache_file}" \
-    | omarchy-menu-select "Go" -- --width 1792 --height 720)"
+  # Skip the fd walk and the per-item -d check: strip the base dir prefix
+  # back off and hand the rest straight to the menu.
+  selection="$(sed -E "s#^${datagrip_dir}/##" "${cache_file}" | menu "Go")"
 else
-  # omarchy-menu-select passes the whole option list as a single exec argument,
-  # which hits Linux's per-argument size limit (128K) once the tree gets large.
-  # These directories are too big to flatten recursively; keep them as a single
-  # entry each and let yazi handle browsing inside them.
+  # Kept in sync with go-datagrip-cache: these trees are too big to flatten,
+  # so each stays a single entry and yazi browses inside it.
   skip_dirs=(2ch-scripts unnecessary sc tips)
 
   fd_exclude_args=()
@@ -45,14 +72,14 @@ else
             echo "📄 ${item}"
           fi
         done \
-      | omarchy-menu-select "Go" -- --width 1792 --height 720
+      | menu "Go"
   )"
 fi
 
 [[ -n "${selection}" ]] || exit 0
 
-# The menu is closed: release the lock so the editor/clipboard daemon started
-# below doesn't inherit it.
+# The menu is closed: release the lock so the terminal started below doesn't
+# inherit it.
 menu_unlock
 
 if [[ -s "${cache_file}" ]]; then
@@ -64,7 +91,7 @@ fi
 item="${datagrip_dir}/${item}"
 
 if [[ -d "${item}" ]]; then
-  omarchy launch terminal yazi "${item}"
+  setsid uwsm-app -- xdg-terminal-exec --app-id=org.omarchy.datagrip-go --title="DataGrip Go" --dir="${item}" -- yazi "${item}"
 else
-  omarchy launch terminal nvim "${item}"
+  setsid uwsm-app -- xdg-terminal-exec --app-id=org.omarchy.datagrip-go --title="DataGrip Go" --dir="$(dirname -- "${item}")" -- nvim "${item}"
 fi

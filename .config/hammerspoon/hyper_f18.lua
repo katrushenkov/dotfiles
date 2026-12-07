@@ -119,7 +119,9 @@ local function pollKeyboards()
 		if fresh then applyMapping() end
 	end)
 end
-M.keyboardTimer = hs.timer.doEvery(3, pollKeyboards)
+-- 10 с: новая клавиатура получит Hyper с задержкой до 10 с, зато процесс не
+-- будит CPU каждые 3 с (батарея). Сразу — hs -c 'hyperF18.reapply()'.
+M.keyboardTimer = hs.timer.doEvery(10, pollKeyboards)
 pollKeyboards()
 
 applyMapping()

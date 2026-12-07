@@ -7,6 +7,13 @@ gui:
 os:
   editPreset: nvim
 notARepository: quit
+git:
+  # delta (brew install git-delta); cycle pagers in lazygit with `|`
+  diffRenderers:
+    - colorArg: always
+      command: delta --dark --paging=never --line-numbers
+    - colorArg: always
+      command: delta --dark --paging=never --side-by-side --line-numbers
 customCommands:
   - key: O
     context: commits

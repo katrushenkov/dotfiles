@@ -15,8 +15,9 @@ local bindHyper = hyperF18.bind
 -- Hyper + цифровой ряд → F1…F12
 require("fkeys")
 
+local util = require("util")
 local HOME = os.getenv("HOME")
-local OMNIWMCTL = "/opt/homebrew/bin/omniwmctl"
+local OMNIWMCTL = util.OMNIWMCTL
 
 local function bin(name)
 	return HOME .. "/.local/bin/" .. name
@@ -25,7 +26,6 @@ end
 -- Запуск скрипта асинхронно (см. util.task). hs.applescript('do shell script ...')
 -- блокирует Lua-поток на всё время работы скрипта (остальные хоткеи при этом
 -- мертвы) и падает по таймауту AppleScript-события в 120 секунд.
-local util = require("util")
 local function run(path, ...)
 	util.task(path, { ... })
 end
@@ -70,20 +70,20 @@ bindHyper("P", function()
 	pick("--clear-after", "45", bin("gopass-fzf-mac"))
 end)
 
--- Раскладки для Hyper+Space и Hyper+B (source ID не зависят от языка системы).
-local layouts = { "com.apple.keylayout.US", "com.apple.keylayout.Russian" }
-
+-- Раскладка в popup пикеров — US через force в input_by_app.lua. Переключать
+-- здесь нельзя: смена записалась бы за приложением, из которого вызван пикер.
 bindHyper("B", function()
-	hs.keycodes.currentSourceID(layouts[1])
 	-- --no-restore: скрипт сам открывает браузер и владеет фокусом
 	pick("--no-restore", bin("bookmarks-web-mac"), "-s")
 end)
 
 -- Сначала тег, потом закладка (как Super+Shift+B на Linux)
 bindHyper({ "shift" }, "B", function()
-	hs.keycodes.currentSourceID(layouts[1])
 	pick("--no-restore", bin("bookmarks-web-mac"), "-st")
 end)
+
+-- Раскладки для Hyper+Space (source ID не зависят от языка системы).
+local layouts = { "com.apple.keylayout.US", "com.apple.keylayout.Russian" }
 
 -- Переключение раскладки напрямую, без системного шортката.
 bindHyper("space", function()
@@ -119,7 +119,7 @@ bindHyper({ "shift" }, "H", function() omniwm("move-column", "left") end, true)
 bindHyper({ "shift" }, "L", function() omniwm("move-column", "right") end, true)
 
 -- Hyper+/ — палитра команд OmniWM, Hyper+Shift+/ — поиск по меню приложения
--- (как системный ⌘⇧/). Hyper+M занят под LOOP.
+-- (как системный ⌘⇧/).
 bindHyper("/", function() omniwm("open-command-palette") end)
 bindHyper({ "shift" }, "/", function() omniwm("open-menu-anywhere") end)
 
@@ -141,27 +141,17 @@ bindHyper({ "shift" }, "S", function()
 end)
 
 -- По bundle ID: имя приложения может зависеть от языка системы и версии.
--- Строка без точки — запуск по имени (bundle ID ещё не известен).
 local apps = {
-	w = "com.google.Chrome",
+	w = "com.vivaldi.Vivaldi",
 	o = "net.kovidgoyal.kitty",
 	v = "com.vivaldi.Vivaldi",
 	t = "ru.keepcoder.Telegram",
 	c = "com.TickTick.task.mac",
-	-- TODO(LOOP): приложение не установлено, bundle ID неизвестен — пока по имени.
-	-- После установки: osascript -e 'id of app "LOOP"' и вписать ID вместо "LOOP".
-	m = "LOOP",
 }
 
 for key, app in pairs(apps) do
 	bindHyper(key, function()
-		local ok
-		if app:find("%.") then
-			ok = hs.application.launchOrFocusByBundleID(app)
-		else
-			ok = hs.application.launchOrFocus(app)
-		end
-		if not ok then hs.alert.show("not installed: " .. app) end
+		if not hs.application.launchOrFocusByBundleID(app) then hs.alert.show("not installed: " .. app) end
 	end)
 end
 
@@ -214,3 +204,6 @@ textChooser = require("text_chooser")
 pasteText = textChooser.pasteText
 
 bindHyper("X", textChooser.show)
+
+-- Раскладка по приложениям (input_by_app.lua). Глобальный — для hs -c.
+inputByApp = require("input_by_app")

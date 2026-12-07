@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
-# gopass-autotype - autotype gopass entries on Wayland using omarchy-menu-select
+# gopass-menu - autotype gopass entries on Wayland, with a pluggable launcher
 #
 # Reimplements `tessen -d tofi -a autotype` (see https://github.com/ayushnix/tessen)
-# but replaces the dmenu backend with omarchy's own picker (omarchy-menu-select),
-# and pass backend with gopass.
+# with a choice of dmenu-style backend, and pass backend with gopass.
+#
+# Usage:
+#   gopass-menu [-l|--launcher omarchy-menu-select|tofi|fzf]
+#
+# The launcher can also be set via $GOPASS_MENU_LAUNCHER, and defaults to
+# omarchy-menu-select.
 
 set -euo pipefail
 
@@ -12,14 +17,54 @@ declare -i _DELAY=100
 declare _PASSFILE _USERNAME="" _PASSWORD _URL="" _AUTOTYPE="" _OTP=false
 declare -A _PASSDATA
 
+declare _LAUNCHER="${GOPASS_MENU_LAUNCHER:-omarchy-menu-select}"
+declare _TOFI_CONFIG="${GOPASS_MENU_TOFI_CONFIG:-$HOME/.config/tofi/config_everforest}"
+
 _die() {
   [[ -n ${1:-} ]] && printf "%s\n" "$1" >&2
   exit 1
 }
 
+_usage() {
+  cat <<EOF
+Usage: ${0##*/} [-l|--launcher omarchy-menu-select|tofi|fzf]
+
+Autotype a gopass entry on Wayland, picking the entry and field via a menu.
+
+Options:
+  -l, --launcher NAME  Picker backend: omarchy-menu-select, tofi, or fzf
+                        (default: \$GOPASS_MENU_LAUNCHER or omarchy-menu-select)
+  -h, --help           Show this help
+EOF
+}
+
+_parse_args() {
+  while (( $# > 0 )); do
+    case "$1" in
+      -l | --launcher)
+        [[ -n ${2:-} ]] || _die "--launcher requires an argument"
+        _LAUNCHER="$2"
+        shift 2
+        ;;
+      --launcher=*) _LAUNCHER="${1#*=}"; shift ;;
+      -h | --help) _usage; exit 0 ;;
+      *) _die "unknown argument: $1" ;;
+    esac
+  done
+
+  case "$_LAUNCHER" in
+    omarchy-menu-select | tofi | fzf) ;;
+    *) _die "unknown launcher: $_LAUNCHER (expected omarchy-menu-select, tofi, or fzf)" ;;
+  esac
+}
+
 menu() {
   # $1: prompt, stdin: newline-separated options, stdout: chosen option
-  omarchy-menu-select "$1" -- --width 900 
+  case "$_LAUNCHER" in
+    omarchy-menu-select) omarchy-menu-select "$1" -- --width 900 ;;
+    tofi) tofi --config "$_TOFI_CONFIG" --prompt-text "$1" ;;
+    fzf) fzf --reverse --no-sort --prompt="$1> " ;;
+  esac
 }
 
 auto_type() {
@@ -147,9 +192,22 @@ key_menu() {
 }
 
 main() {
+  _parse_args "$@"
+
   command -v gopass > /dev/null 2>&1 || _die "gopass is not installed"
   command -v wtype > /dev/null 2>&1 || _die "wtype is not installed"
-  command -v omarchy-menu-select > /dev/null 2>&1 || _die "omarchy-menu-select is not found"
+  case "$_LAUNCHER" in
+    omarchy-menu-select)
+      command -v omarchy-menu-select > /dev/null 2>&1 || _die "omarchy-menu-select is not found"
+      ;;
+    tofi)
+      command -v tofi > /dev/null 2>&1 || _die "tofi is not installed"
+      [[ -r $_TOFI_CONFIG ]] || _die "tofi config not found: $_TOFI_CONFIG"
+      ;;
+    fzf)
+      command -v fzf > /dev/null 2>&1 || _die "fzf is not installed"
+      ;;
+  esac
 
   get_gopass_file
   get_pass_data
