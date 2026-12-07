@@ -36,3 +36,6 @@ vim.api.nvim_create_autocmd("ColorScheme", {
 })
 -- autocmds.lua loads on VeryLazy, after the colorscheme is already applied
 set_markdown_heading_colors()
+
+-- Diagnostics are off by default; toggle with <leader>ud
+vim.diagnostic.enable(false)
