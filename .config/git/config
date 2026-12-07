@@ -20,6 +20,7 @@
   ds  = diff --staged
   dw  = diff --color-words
 	ff  = merge --ff-only
+	fo  = fetch origin
   s   = status -s -b
   c   = commit -v
   co  = checkout
