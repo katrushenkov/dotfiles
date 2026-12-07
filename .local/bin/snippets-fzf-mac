@@ -2,7 +2,7 @@
 # Pick a snippet with fzf and print it to stdout. Meant to be run via terminal-picker.
 set -euo pipefail
 
-/opt/homebrew/bin/rg -v '^#|^$' ~/.local/src/datagrip/snippets \
+rg --no-config -v '^#|^$' ~/.local/src/datagrip/snippets \
     | fzf --no-sort --prompt='snippet> ' \
           --delimiter=' #' --with-nth=1.. \
     | awk -F ' #' '{printf "%s", $1}'

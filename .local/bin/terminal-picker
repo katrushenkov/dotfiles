@@ -350,7 +350,7 @@ status_file="$work_dir/status"
 # answers instantly and is exact: it can stack several windows of the same app
 # in one tabbed column, and they all report the same pid/position to System
 # Events. The System Events query costs 100-200 ms, so it only runs without
-# OmniWM's IPC (omniwmctl, ~/.config/omniwm/settings.toml ipcEnabled).
+# OmniWM's IPC (omniwmctl, ~/.config/omniwm/settings.luau ipcEnabled).
 prev_omni_id="" prev_pid="" prev_win_x="" prev_win_y=""
 if command -v omniwmctl >/dev/null 2>&1; then
     read -r prev_omni_id prev_pid prev_win_x prev_win_y <<<"$(
@@ -442,6 +442,17 @@ if [[ -n "$status" && "$status" != 0 && "$status" != 130 ]]; then
 fi
 
 [[ -n "$result" ]] || { restore_focus force; exit 0; }
+
+# A target that opened something itself (a url in the browser) emits
+# "#!focus [<omniwm-window-id>]": focus that window -- OmniWM switches to its
+# workspace -- once the popup is gone, and skip the restore. Without an id
+# just leave focus alone. An empty result would count as a cancel instead.
+if [[ "$result" == "#!focus"* ]]; then
+    id="${result#"#!focus"}"
+    id="${id# }"
+    [[ -n "$id" ]] && omniwmctl window focus "$id" >/dev/null 2>&1
+    exit 0
+fi
 
 # A target that wants the selection opened rather than pasted emits
 # "#!open <path>": open it and leave focus with whatever app it brings up.

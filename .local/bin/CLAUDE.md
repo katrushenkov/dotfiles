@@ -1,0 +1,10 @@
+# Пикеры (перенесено из ~/CLAUDE.md, 2026-12-05)
+
+- `terminal-picker [опции] <script>`: запускает скрипт во всплывающем терминале и вставляет его stdout в окно, которое было в фокусе. Опции: `--no-paste`, `--no-restore` (скрипт сам открывает приложение), `--clear-after N` (через N с вернуть прежний буфер, только текст), `--warm`, `--backend kitty|wezterm`.
+- Особые форматы stdout: `#!autotype` (несколько вставок и клавиш подряд), `#!open <path>`, `#!focus [<omniwm-id>]` (фокус на окно вместо restore). Пустой stdout считается отменой: фокус возвращается назад.
+- Бэкенд для хоткеев задаётся в `PICKER_BACKEND` в `init.lua` (сейчас kitty, WezTerm запасной). При загрузке Hammerspoon вызывается `--warm`.
+- Одновременно открыт только один popup (lock `$TMPDIR/terminal-picker.lock`). При коде выхода не 0 и не 130 приходит notification с хвостом stderr. Общие опции fzf задаются через `FZF_DEFAULT_OPTS` в самом picker.
+- **kitty**: `kitten panel` (`~/.config/kitty/popup.conf`), процесс `kitty-quick-access.app` (`net.kovidgoyal.kitty-quick-access`, в `input_by_app.lua` для него принудительно US) с `--single-instance --instance-group=terminal-picker`. Процесс держит скрытая keeper-панель. Если keeper упал, следующий вызов его перезапускает. Сторож убивает зависший вызов через 2 с после записи статуса (остался со времён kitty 0.49.2). В `popup.conf` стоит `auto_reload_config -1`. После обновления kitty или правки `popup.conf`: `pkill -f kitty-quick-access`.
+- **WezTerm**: `~/.config/wezterm/popup.lua`, окна через `wezterm cli spawn`, pid в `$TMPDIR/terminal-picker.wezterm.pid`. Нужен `front_end = 'OpenGL'`: с WebGpu копится GPU-память. Фокус явно через `omniwmctl window focus`.
+- Скрипты: `go-datagrip-mac` (Hyper+G; Enter — nvim, Ctrl-O — вставить путь), `snippets-fzf-mac` (Hyper+I), `gopass-fzf-mac` (Hyper+P, `--clear-after 45`; совместим с bash 3.2), `bookmarks-web-mac` (Hyper+B / Shift+B, `--no-restore`, отдаёт `#!focus`).
+- `rg` в скриптах только с `--no-config`: `ripgreprc` включает цвет, гиперссылки, `--trim` и `--max-columns`.

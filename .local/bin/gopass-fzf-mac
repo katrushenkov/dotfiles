@@ -53,15 +53,21 @@ emit_default_autotype() {
 
 # Custom ':autotype' field: a word sequence, same vocabulary as the original.
 emit_custom_autotype() {
-    local word value
+    local word value otp=""
+    # Read the OTP up front: die inside $(...) would only end the subshell,
+    # and an empty value would be pasted with exit status 0.
+    case " $autotype_spec " in
+        *" :otp "*) otp="$(otp_value)" || exit 1 ;;
+    esac
     printf '#!autotype\n'
+    set -f  # split into words below, but no globbing of e.g. "*"
     for word in $autotype_spec; do  # unquoted on purpose: split into words
         case "$word" in
             :delay) printf 'delay 1\n' ;;
             :tab)   printf 'key tab\n' ;;
             :space) printf 'key space\n' ;;
             :enter) printf 'key return\n' ;;
-            :otp)   emit_paste "$(otp_value)" ;;
+            :otp)   emit_paste "$otp" ;;
             path|basename|filename) emit_paste "${name##*/}" ;;
             "$USERKEY")    emit_paste "$username" ;;
             pass|password) emit_paste "$password" ;;
@@ -85,7 +91,7 @@ entries="$(gopass ls -f)" || die "cannot list the gopass store"
 
 name="$(printf '%s\n' "$entries" | pick Pass)" || exit 0
 [[ -n "$name" ]] || exit 0
-printf '%s\n' "$entries" | grep -qxF -- "$name" || die "no such entry: $name"
+grep -qxF -- "$name" <<<"$entries" || die "no such entry: $name"
 
 # --nosync: an autosync round trip would stall the popup on the network.
 secret="$(gopass show -n -f --nosync -- "$name")" || die "cannot decrypt: $name"
@@ -107,7 +113,7 @@ options="$AUTOKEY
 password"
 [[ -n "$keys" ]] && options="$options$(printf '\n%s' "$keys")"
 # No user field? The entry name is the usual login, offer it as one.
-printf '%s\n' "$keys" | grep -qix "$USERKEY" || options="$options
+grep -qix "$USERKEY" <<<"$keys" || options="$options
 $USERKEY"
 case "$secret" in
     *otpauth://*) options="$options
@@ -127,7 +133,7 @@ case "$field" in
         exit 0
         ;;
     password) value="$password" ;;
-    otp)      value="$(otp_value)" ;;
+    otp)      value="$(otp_value)" || exit 1 ;;
     "$USERKEY") value="$username" ;;
     *)        value="$(field_value "$field")" ;;
 esac

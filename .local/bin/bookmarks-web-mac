@@ -3,8 +3,8 @@
 # Pick a bookmark with fzf and open it in the browser. macOS port of
 # bookmarks-web (search modes only).
 #
-# Prints nothing to stdout, so run it with --no-restore -- the browser has to
-# keep focus once the popup closes:
+# Prints "#!focus <window-id>" for terminal-picker, which focuses the browser
+# window (and its workspace) once the popup closes. Run it with --no-restore:
 #
 #   terminal-picker --no-restore bookmarks-web-mac -s
 #
@@ -44,11 +44,27 @@ columns() {
 
 pick() { fzf --no-sort --prompt="$1> "; }
 
+# Id of the browser window OmniWM should focus: open -a activates the app but
+# OmniWM does not switch to the workspace its window is on. The url lands in
+# the most recently used browser window, the first row of --sort mru (after
+# the header). Empty if the browser was not running -- open already put the new
+# window on the current workspace.
+browser_window() {
+    local bundle_id
+    command -v omniwmctl >/dev/null || return 0
+    bundle_id="$(defaults read "$1/Contents/Info" CFBundleIdentifier 2>/dev/null)" || return 0
+    omniwmctl query windows --bundle-id "$bundle_id" --sort mru \
+        --fields id --format tsv 2>/dev/null | sed -n 2p | cut -f1
+}
+
 open_url() {
-    if [[ -n "$browser" && -d "/Applications/$browser.app" ]]; then
+    local app="/Applications/$browser.app"
+    if [[ -n "$browser" && -d "$app" ]]; then
         open -a "$browser" "$1" >/dev/null
+        printf '#!focus %s\n' "$(browser_window "$app")"
     else
         open "$1" >/dev/null
+        printf '#!focus\n'
     fi
 }
 
