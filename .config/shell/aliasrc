@@ -20,7 +20,7 @@ rand() {
 alias \
   cp="cp -Priv" \
   mv="mv -iv" \
-  ln='ln -i' \
+  ln='ln -iv' \
   mkd="mkdir -pv" \
   ffmpeg="ffmpeg -hide_banner" \
   ffprobe='ffprobe -hide_banner'
