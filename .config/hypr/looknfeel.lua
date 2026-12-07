@@ -53,10 +53,10 @@ hl.config({
 hl.config({
   misc = {
     -- Variable refresh rate: 0 = off, 1 = always, 2 = fullscreen only,
-    -- 3 = fullscreen with video/game content. vrr = 1 makes the eDP-1
-    -- panel flicker whenever VRR is active (refresh drops to 48 Hz),
-    -- including fullscreen with vrr = 2, so keep VRR off.
-    vrr = 0,
+    -- 3 = fullscreen with video/game content. On kernels before 7.3.6-13
+    -- the eDP-1 panel flickered whenever VRR was active (refresh drops to
+    -- 48 Hz); fixed since 7.3.6-13 (2026-12-07). Set to 0 if it returns.
+    vrr = 1,
   },
 })
 
