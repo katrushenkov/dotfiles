@@ -10,7 +10,9 @@ set -uo pipefail
 
 REPO="$HOME/.local/src/omarchy"
 BRANCH="master"
-UPSTREAM_REF="upstream/quattro"
+UPSTREAM_REMOTE="upstream"
+UPSTREAM_BRANCH="quattro"
+UPSTREAM_REF="$UPSTREAM_REMOTE/$UPSTREAM_BRANCH"
 APP="Omarchy upstream sync"
 
 notify() {
@@ -51,8 +53,9 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
   exit 0
 fi
 
-git fetch --quiet origin || fail "Could not fetch origin (network or SSH key)."
-git fetch --quiet upstream || fail "Could not fetch upstream (network?)."
+# Fetch only the branches the sync uses, without tags, to keep traffic down.
+git fetch --quiet --no-tags origin "$BRANCH" || fail "Could not fetch origin/$BRANCH (network or SSH key)."
+git fetch --quiet --no-tags "$UPSTREAM_REMOTE" "$UPSTREAM_BRANCH" || fail "Could not fetch $UPSTREAM_REF (network?)."
 
 # Bring the local branch up to date with the fork first.
 if ! git merge-base --is-ancestor "origin/$BRANCH" HEAD; then
