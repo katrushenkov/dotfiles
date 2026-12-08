@@ -33,8 +33,7 @@
 -- 10-bit color.
 -- hl.monitor({ output = "DP-2", mode = "preferred", position = "auto", scale = 1, bitdepth = 10 })
 
--- Variable refresh rate (0 = off, 1 = always, 2 = fullscreen only).
--- hl.config({ misc = { vrr = 0 } })
+-- Variable refresh rate (misc.vrr) is set in looknfeel.lua, not here.
 
 -- Per-host setup: these dotfiles are shared between machines.
 local f = io.open("/etc/hostname")

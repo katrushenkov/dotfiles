@@ -94,8 +94,10 @@ o.bind("ALT + SHIFT + F", "Move window to firefox workspace", hl.dsp.window.move
 -- scroll-down, not yank, so paste silently did nothing there. Redirect to
 -- Ctrl+Shift+V for Emacs windows specifically — bound in
 -- ~/.config/doom/config.el to plain `yank', which is the one paste-like
--- command evil leaves alone in every state. Re-checks the terminal branch
--- too (see clipboard.lua) since this replaces the whole binding.
+-- command evil leaves alone in every state. Every other window goes to
+-- Omarchy's own o.universal_paste, so its terminal handling stays current.
+-- o.universal_paste itself is wrapped, so scripts calling
+-- `hyprctl dispatch 'o.universal_paste'` get the Emacs branch too.
 local function send_key_once(mods, key)
   return function()
     hl.dispatch(hl.dsp.send_key_state({ mods = mods, key = key, state = "down" }))
@@ -105,29 +107,16 @@ local function send_key_once(mods, key)
   end
 end
 
-local function active_window_is_terminal()
-  local window = hl.get_active_window()
-  if not window then
-    return false
-  end
-  for _, tag in ipairs(window.tags or {}) do
-    if tag:gsub("%*$", "") == "terminal" then
-      return true
-    end
-  end
-  return false
-end
-
-o.rebind("SUPER + V", "Universal paste", function()
+local omarchy_universal_paste = o.universal_paste
+o.universal_paste = function()
   local window = hl.get_active_window()
   if window and window.class == "emacs" then
     send_key_once("CTRL SHIFT", "V")()
-  elseif active_window_is_terminal() then
-    send_key_once("SHIFT", "Insert")()
   else
-    send_key_once("CTRL", "V")()
+    omarchy_universal_paste()
   end
-end)
+end
+o.rebind("SUPER + V", "Universal paste", o.universal_paste)
 
 -- ALT+SHIFT+h/l: grouped window focus, except in Emacs, which gets the
 -- keys itself (M-H/M-L = promote/demote org subtree, ~/.config/doom/config.el).
