@@ -51,6 +51,6 @@ else
   -- Positions are explicit: DP-1 is 2048x1152 logical, rotated HDMI-A-1 is 900x1600,
   -- so DP-1 is shifted down by (1600 - 1152) / 2 = 224 to center it vertically.
   hl.env("GDK_SCALE", "1")
-  hl.monitor({ output = "DP-1", mode = "2560x1440@180", position = "0x224", scale = 1.25, transform = 0 })
-  hl.monitor({ output = "HDMI-A-1", mode = "1920x1080@75", position = "2048x0", scale = 1.2, transform = 3 })
+  hl.monitor({ output = "DP-3", mode = "2560x1440@180", position = "0x224", scale = 1.25, transform = 0 })
+  hl.monitor({ output = "HDMI-A-5", mode = "1920x1080@75", position = "2048x0", scale = 1.2, transform = 3 })
 end
