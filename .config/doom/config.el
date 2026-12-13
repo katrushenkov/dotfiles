@@ -1,6 +1,6 @@
 ;;; $DOOMDIR/config.el -*- lexical-binding: t; -*-
 ;; Rationale for the non-obvious bits below lives in
-;; ~/.local/src/datagrip/sc/doom/CLAUDE.md.
+;; ~/.local/src/datagrip/sc/doom/WHY.md.
 
 (load! "private.el" "~/.local/src/datagrip/private/configs/" t)
 
@@ -357,7 +357,7 @@
     (remove-hook 'after-save-hook #'my/org-author-refresh t)))
 
 (add-hook 'org-mode-hook
-          (lambda ()
+          (defun my/org-author-maybe-enable-h ()
             (when (and buffer-file-name
                        (string= (file-name-nondirectory buffer-file-name) "books.org"))
               (my/org-author-mode 1))))
@@ -371,8 +371,12 @@
 (add-to-list 'warning-suppress-types '(yasnippet backquote-change))
 
 (after! writeroom-mode
-  (add-hook 'writeroom-mode-enable-hook (lambda () (display-line-numbers-mode -1)))
-  (add-hook 'writeroom-mode-disable-hook (lambda () (display-line-numbers-mode 1))))
+  (add-hook 'writeroom-mode-enable-hook
+            (defun +writeroom-hide-line-numbers-h ()
+              (display-line-numbers-mode -1)))
+  (add-hook 'writeroom-mode-disable-hook
+            (defun +writeroom-show-line-numbers-h ()
+              (display-line-numbers-mode 1))))
 
 ;; Scratch has no file: make `:w'/`:wq'/`:x' persist it and close the window.
 (defun +scratch-save-and-close ()
@@ -447,11 +451,11 @@
   :config
   (map! :map dired-mode-map :n "/" #'dired-narrow))
 
-;; Back to the English layout on returning to normal state (as in nvim).
+;; Back to the English layout on leaving insert/replace for normal (as in nvim).
 ;; `evil-previous-state' is nil for freshly created buffers, which also run
 ;; this hook; only react in the buffer actually on screen.
 (defun +evil-switch-to-english-layout-h ()
-  (when (and evil-previous-state
+  (when (and (memq evil-previous-state '(insert replace))
              (eq (current-buffer) (window-buffer (selected-window))))
     (start-process "hypr-switch-en" nil (expand-file-name "~/.local/bin/hypr-switch-en"))))
 (add-hook 'evil-normal-state-entry-hook #'+evil-switch-to-english-layout-h)

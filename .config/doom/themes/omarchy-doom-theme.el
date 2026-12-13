@@ -109,11 +109,7 @@ often enough to matter, and which would leave the stripe or region invisible."
         v
       fallback)))
 
-(let* ((light  (if (fboundp 'omarchy-light-theme-p)
-                   (omarchy-light-theme-p)
-                 (or (file-exists-p "~/.local/state/omarchy/current/theme/light.mode")
-                     (file-exists-p "~/.config/omarchy/current/theme/light.mode"))))
-       (bg          omarchy-color-bg)
+(let* ((bg          omarchy-color-bg)
        (fg          omarchy-color-fg)
        (accent      omarchy-color-accent)
        (cursor      omarchy-color-cursor)
@@ -137,7 +133,6 @@ often enough to matter, and which would leave the stripe or region invisible."
        ;; (Omarchy 4's semantic colors); blend one only when the theme doesn't
        ;; carry it or sets it equal to its own background; push anything that
        ;; carries text up to a WCAG contrast floor.
-       (contrast    (if light "#000000" "#ffffff"))
        ;; No separate dimmed shade for non-file buffers (dashboard, ibuffer,
        ;; etc): actual omarchy has no such concept — everything is just
        ;; `bg' — and a 20%-toward-black blend (what this used to be, in both

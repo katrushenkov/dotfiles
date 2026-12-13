@@ -90,12 +90,15 @@ On pgtk builds, size is given in PIXELS: `omarchy display text size' folds its
 scaling into both the terminal point size and GNOME's text-scaling-factor, and
 pgtk would apply that factor a second time to a point size."
   (when (fboundp 'omarchy-current-font)
-    (let ((family (string-trim (or (omarchy-current-font) "")))
-          (pt (/ (omarchy-current-font-size) 10.0)))
-      (unless (string-empty-p family)
-        (if (featurep 'pgtk)
-            (font-spec :family family :size (max 1 (round (* pt (/ 96.0 72.0)))))
-          (font-spec :family family :size pt))))))
+    (let* ((family (string-trim (or (omarchy-current-font) "")))
+           (size (and (fboundp 'omarchy-current-font-size)
+                      (omarchy-current-font-size))))
+      (unless (or (string-empty-p family)
+                  (not (numberp size)) (zerop size))
+        (let ((pt (/ size 10.0)))
+          (if (featurep 'pgtk)
+              (font-spec :family family :size (max 1 (round (* pt (/ 96.0 72.0)))))
+            (font-spec :family family :size pt)))))))
 
 (defun +omarchy-apply-font (&rest _)
   "Point `doom-font' at Omarchy's font and reload it.
