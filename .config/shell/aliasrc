@@ -37,16 +37,21 @@ fi
 alias \
   ip="ip -color=auto" \
   dus="du -h --max-depth=1 | sort -rh" \
-  ls="eza -a --icons --group-directories-first" \
-  la="eza -A --group-directories-first" \
-  ll="eza -lAh --icons --tree --level=1" \
-  lll="stat -c '%A %a %n' *" \
-  l="ls -Fh" \
-  lr='ls -lRh' \
-  l.='ls -AF -d .*' \
-  l..='eza -d .* --color=auto' \
+  ls='eza -a --icons --group-directories-first' \
+  la='eza -A --group-directories-first' \
+  ll='eza -lAh --icons --tree --level=1' \
+  l='eza --icons=auto --classify=auto' \
+  lr='eza --long --recurse --header' \
+  l.='eza -A -d -- .*(N)' \
+  l..='eza -A -d -- ../.*(N)' \
   rgg='rg --files --glob' \
   cat='bat --paging=never --style=plain'
+
+lll() {
+  local -a files=("$@")
+  (( $#files )) || files=(*(N))
+  if (( $#files )); then stat -c '%A %a %n' -- "${files[@]}"; fi
+}
 
 # These common commands are just too long! Abbreviate them.
 alias \
@@ -56,11 +61,10 @@ alias \
   ec='emacsclient -t' \
   lg="lazygit"
 
-alias \
-  ref='shortcuts >/dev/null; source ${XDG_CONFIG_HOME:-$HOME/.config}/shell/shortcutrc ; source ${XDG_CONFIG_HOME:-$HOME/.config}/shell/zshnameddirrc'
+# (ref removed: superseded by renew below, which regenerates shortcuts and reloads the login shell)
 
 alias \
-  lsblk="lsblk -f -o +SIZE,MODEL" \
+  lsblk='lsblk -f -o NAME,FSTYPE,FSVER,LABEL,UUID,SIZE,FSAVAIL,FSUSE%,MOUNTPOINTS,MODEL' \
   myip="dig +short myip.opendns.com @resolver1.opendns.com" \
   myip2="curl https://ipinfo.io/ip" \
   myip3="curl -fsS ifconfig.me" \
@@ -102,7 +106,12 @@ alias randpass="openssl rand -base64 20"
 alias nsl="nslookup"
 
 picresize() {
-  convert "$1" -resize 50% "${1%.*}_resized.${1##*.}"
+  local base=${1:t} stem=${1:t:r} ext=${1:e}
+  if [[ -z $stem || -z $ext ]]; then
+    print -u2 -- "picresize: expected <name>.<ext>, got: ${1:-<no argument>}"
+    return 1
+  fi
+  magick "$1" -resize 50% "${1:h}/${stem}_resized.${ext}"
 }
 alias heic_to_png="magick mogrify -monitor -format png *.HEIC"
 alias path='print -rl -- $path'
@@ -120,10 +129,8 @@ alias glast='git log --oneline --graph --decorate --all'
 
 alias pls='sudo zsh -c "$(fc -ln -1)"'
 
-alias za="zathura --fork"
 alias f="find . | grep -i "
 
-alias incognito='unset HISTFILE'
 alias temps='watch -n .1 sensors'
 alias getip="curl -s checkip.dyndns.org | sed -e 's/.*Current IP Address: //' -e 's/<.*$//'"
 alias weather='curl "wttr.in/vladivostok?AFQ2"'
@@ -169,17 +176,22 @@ alias update-fc='sudo fc-cache -fv'
 alias microcode='grep . /sys/devices/system/cpu/vulnerabilities/*'
 
 # mounting the folder Public for exchange between host and guest on virtualbox
-alias vbm="sudo mount -t vboxsf -o rw,uid=1000,gid=1000 Public /home/$USER/Public"
+alias vbm='sudo mount -t vboxsf -o rw,uid="$(id -u)",gid="$(id -g)" Public "$HOME/Public"'
 
 alias openports='netstat -nape --inet'
 alias ports='sudo netstat -tulanp'
 
-killport(){
-    kill -9 $(lsof -t -i:$1)
+killport() {
+  [[ $1 == <-> ]] || { print -u2 -- 'usage: killport <numeric-port>'; return 2; }
+  local -a pids=(${(f)"$(lsof -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null)"})
+  (( $#pids )) || { print -u2 -- "no LISTEN process on :$1"; return 1; }
+  print -r -- "TERM ${pids[*]} (port $1)"
+  kill "${pids[@]}"
 }
 
 if [ "$_os" = "Linux" ]; then
   alias zathura='zathura-sandbox'
+  alias za='zathura-sandbox --fork'
   alias yi="yay -S"
   alias yn="yay -S --noconfirm"
   alias ys="yay"                # search with number selection
@@ -187,22 +199,38 @@ if [ "$_os" = "Linux" ]; then
   alias yl="yay -Q | grep -i"
   alias yayskip='yay -S --mflags --skipinteg' # skip integrity check
   alias up='omarchy-update'
-  alias cleanup='sudo pacman -Rns $(pacman -Qtdq)' # cleanup orphaned packages
+  # cleanup orphaned packages (no-op when there are none)
+  cleanup() {
+    local -a orphans=(${(f)"$(pacman -Qtdq)"})
+    (( $#orphans )) || { print -r -- 'orphans: none'; return 0; }
+    sudo pacman -Rns -- "${orphans[@]}"
+  }
   alias clean="sudo pacman -Scc" # cleanup pacman cache
-  alias unlock="sudo rm /var/lib/pacman/db.lck"
+  unlock() {
+    if pgrep -x pacman >/dev/null; then
+      print -u2 -- 'pacman is running; not touching db.lck'
+      return 1
+    fi
+    sudo rm /var/lib/pacman/db.lck
+  }
   alias pkg_size="expac -H M '%m\t%n' | sort -h"
   # recent installed packages
   alias rip="expac --timefmt='%Y-%m-%d %T' '%l\t%n %v' | sort | tail -200 | nl"
   alias riplong="expac --timefmt='%Y-%m-%d %T' '%l\t%n %v' | sort | tail -3000 | nl"
 
-  ## To see if a command is aliased, a file, or a built-in command
-  alias checkcommand="whence -w"
 fi
+
+## To see if a command is aliased, a file, or a built-in command
+alias checkcommand='whence -w'
 
 alias wg='wget -O /dev/null'
 
 alias clearjournal="sudo journalctl --flush --rotate --vacuum-time=1s;sudo journalctl --user --flush --rotate --vacuum-time=1s"
-alias renew='exec -l $SHELL'
+# renew: regenerate bookmark shortcuts, then restart the login shell (replaces the old ref)
+renew() {
+  shortcuts >/dev/null || return 1
+  exec -l "${SHELL:-zsh}"
+}
 
 #alias rsync-copy="rsync -avz --progress -h"
 #alias rsync-move="rsync -avz --progress -h --remove-source-files"
@@ -210,8 +238,8 @@ alias renew='exec -l $SHELL'
 #alias rsync-synchronize="rsync -avzu --delete --progress -h"
 #alias rscp="rsync --partial --progress --archive"
 
-ftext () {
-    rg -i --color=always --line-number --with-filename --no-heading "$1" . | less -R -r
+ftext() {
+  rg -i --color=always --line-number --with-filename --no-heading -- "$@" | less -R
 }
 
 #duplicatefind ()
@@ -232,8 +260,8 @@ ftext () {
 #} '
 #}
 
-generateqr () {
-  printf '%s' "$@" | curl -F-=\<- qrenco.de
+generateqr() {
+  qrencode -t ANSI -m 1 -- "$*"
 }
 
 alias -g NU='2>/dev/null'
@@ -311,7 +339,7 @@ alias logs="sudo find /var/log -type f -exec file {} \; | grep 'text' | cut -d' 
 if [ "$_os" = "Darwin" ]; then
   alias cleanup-ds-store="find . -type f -name '*.DS_Store' -ls -delete"
   alias brew-update='brew update; brew upgrade; brew autoremove; brew cleanup --prune=1'
-  alias sleep="pmset sleep now"
+  alias mac-sleep='pmset sleep now'
 fi
 
 unset _os
