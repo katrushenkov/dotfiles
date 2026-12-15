@@ -24,10 +24,10 @@ print_events = false
 render_timer = false
 
 [font]
-size = 13.0
+size = 12
 
 #[font.bold]
-#family = "iA Writer Mono S"
+#family = "CaskaydiaMono Nerd Font"
 #style = "Medium"
 
 [font.glyph_offset]
@@ -35,11 +35,11 @@ x = 0
 y = 0
 
 #[font.italic]
-#family = "iA Writer Mono S"
+#family = "CaskaydiaMono Nerd Font"
 #style = "Light Italic"
 #
 #[font.normal]
-#family = "iA Writer Mono S"
+#family = "CaskaydiaMono Nerd Font"
 #style = "Light"
 
 [font.offset]
