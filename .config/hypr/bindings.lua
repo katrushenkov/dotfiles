@@ -36,7 +36,7 @@ o.bind("XF86Launch6", "Telegram (CapsLock+T)", { focus = "telegram", launch = "T
 o.bind("XF86Launch7", "TODO (CapsLock+M)", hl.dsp.exec_cmd("TODO: command for CapsLock+M"))
 o.bind("XF86Launch8", "Emacs (CapsLock+E)",
   "omarchy-launch-or-focus " .. o.shell_quote("^Emacs$") .. " " .. o.shell_quote(o.launch("emacsclient -c -a ''")))
-o.bind("XF86Launch9", "TODO (CapsLock+F)", hl.dsp.exec_cmd("TODO: command for CapsLock+F"))
+o.bind("XF86Launch9", "TODO (CapsLock+F)", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 o.bind("XF86Finance", "Next workspace (CapsLock+J)", hl.dsp.focus({ workspace = "m+1" }))
 o.bind("F19", "Previous workspace (CapsLock+K)", hl.dsp.focus({ workspace = "m-1" }))
 o.rebind("F24", "Switch keyboard layout (CapsLock+Space)", "omarchy-input-method cycle")
