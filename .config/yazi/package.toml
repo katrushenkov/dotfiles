@@ -1,7 +1,7 @@
 [[plugin.deps]]
 use = "pirafrank/what-size"
-rev = "1cb456f"
-hash = "7699acf73a1079f8a4afef5cec84ce73"
+rev = "777460d"
+hash = "48de5f39b15bbb58d0fd921aad7218b7"
 
 [[plugin.deps]]
 use = "stelcodes/bunny"
@@ -10,12 +10,12 @@ hash = "18a2829738214fe9bca99a2fef19113d"
 
 [[plugin.deps]]
 use = "yazi-rs/plugins:smart-enter"
-rev = "bebf713"
+rev = "8fcb469"
 hash = "187cc58ba7ac3befd49c342129e6f1b6"
 
 [[plugin.deps]]
 use = "yazi-rs/plugins:git"
-rev = "bebf713"
+rev = "8fcb469"
 hash = "347cc6b190eb0c2fd60513cc7ae37412"
 
 [[plugin.deps]]
