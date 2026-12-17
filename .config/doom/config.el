@@ -27,6 +27,10 @@
 
 (setq org-directory "~/.local/src/datagrip/")
 
+;; Give headings stable links that survive moving or renaming them.
+(setq org-id-link-to-org-use-id 'create-if-interactive
+      org-id-locations-file (expand-file-name ".orgids" org-directory))
+
 (use-package! org-contacts
   :after org
   :custom (org-contacts-files '("~/.local/src/datagrip/contacts.org"))
@@ -37,6 +41,15 @@
 ;; Scanned non-recursively (top-level *.org only); journal files have no
 ;; .org extension, so the journal dir would add nothing.
 (setq org-agenda-files (list org-directory))
+
+;; Refile into the current file or any agenda file, showing the file in the
+;; completion path and allowing new parent headings after confirmation.
+(setq org-refile-targets
+      '((nil :maxlevel . 3)
+        (org-agenda-files :maxlevel . 3))
+      org-refile-use-outline-path 'file
+      org-outline-path-complete-in-steps nil
+      org-refile-allow-creating-parent-nodes 'confirm)
 
 ;; One date-tree archive; .archive/ is outside the non-recursive agenda scan.
 (setq org-archive-location (concat org-directory ".archive/archive.org::datetree/"))
