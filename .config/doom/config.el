@@ -172,8 +172,10 @@
     (org-toggle-tag org-crypt-tag-matcher 'on))
   (org-encrypt-entry))
 
-;; Birthdays come from `%%(org-contacts-anniversaries)' in contacts.org;
-;; deliberately no diary file (appt would leave contacts.org open).
+;; Keep generated anniversaries in a separate diary file.  `contacts.org'
+;; remains a normal contact database and is never used as `diary-file'.
+(setq diary-file (expand-file-name "anniversaries" org-directory)
+      org-agenda-include-diary t)
 
 (setq org-agenda-custom-commands
       '(("d" "Day: agenda + active tasks"
