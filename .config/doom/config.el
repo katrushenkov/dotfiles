@@ -51,6 +51,20 @@
       org-outline-path-complete-in-steps nil
       org-refile-allow-creating-parent-nodes 'confirm)
 
+;; org-refile leaves both source and target buffers modified; save the
+;; buffers it dirtied (buffers already modified beforehand are left alone).
+(defadvice! +org-refile-save-a (fn &rest args)
+  :around #'org-refile
+  (let ((before (make-hash-table :test 'eq)))
+    (dolist (b (buffer-list))
+      (when (buffer-modified-p b) (puthash b t before)))
+    (apply fn args)
+    (dolist (b (buffer-list))
+      (when (and (buffer-modified-p b)
+                 (not (gethash b before))
+                 (buffer-file-name b))
+        (with-current-buffer b (save-buffer))))))
+
 ;; One date-tree archive; .archive/ is outside the non-recursive agenda scan.
 (setq org-archive-location (concat org-directory ".archive/archive.org::datetree/"))
 
