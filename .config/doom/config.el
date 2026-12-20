@@ -151,7 +151,9 @@
 
 ;; Plain-text timestamps: org-modern's 0.8-height badge misaligns tables.
 (after! org-modern
-  (setq org-modern-timestamp nil))
+  (setq org-modern-timestamp nil)
+  (when (eq system-type 'darwin)
+    (setq org-modern-star '("●" "○" "✸" "✿" "◆" "▶"))))
 
 ;; Timestamps without the weekday: <2026-11-05>, <2026-11-05 14:00>.
 (after! org
