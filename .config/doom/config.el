@@ -51,19 +51,29 @@
       org-outline-path-complete-in-steps nil
       org-refile-allow-creating-parent-nodes 'confirm)
 
-;; org-refile leaves both source and target buffers modified; save the
-;; buffers it dirtied (buffers already modified beforehand are left alone).
+;; Save the destination before removing the subtree from the source on disk.
+;; If either buffer had unsaved edits, leave the move pending in both.
 (defadvice! +org-refile-save-a (fn &rest args)
   :around #'org-refile
-  (let ((before (make-hash-table :test 'eq)))
-    (dolist (b (buffer-list))
-      (when (buffer-modified-p b) (puthash b t before)))
-    (apply fn args)
-    (dolist (b (buffer-list))
-      (when (and (buffer-modified-p b)
-                 (not (gethash b before))
-                 (buffer-file-name b))
-        (with-current-buffer b (save-buffer))))))
+  (let ((source (or (buffer-base-buffer) (current-buffer)))
+        (modified-before (seq-filter #'buffer-modified-p (buffer-list)))
+        target)
+    (let ((org-after-refile-insert-hook
+           (cons (lambda ()
+                   (setq target (or (buffer-base-buffer) (current-buffer))))
+                 org-after-refile-insert-hook)))
+      (prog1 (apply fn args)
+        (when (buffer-live-p target)
+          (if (or (memq source modified-before) (memq target modified-before))
+              (message "Refiled in memory. Save the destination before the source.")
+            (with-current-buffer target
+              (when (and buffer-file-name (buffer-modified-p))
+                (save-buffer)))
+            (when (and (not (buffer-modified-p target))
+                       (buffer-live-p source))
+              (with-current-buffer source
+                (when (and buffer-file-name (buffer-modified-p))
+                  (save-buffer))))))))))
 
 ;; One date-tree archive; .archive/ is outside the non-recursive agenda scan.
 (setq org-archive-location (concat org-directory ".archive/archive.org::datetree/"))
@@ -195,9 +205,12 @@
 
 (setq org-agenda-custom-commands
       '(("d" "Day: agenda + active tasks"
-         ((agenda "" ((org-agenda-span 1)))
+         ((agenda "" ((org-agenda-span 1)
+                      (org-agenda-skip-scheduled-if-done t)
+                      (org-agenda-skip-deadline-if-done t)))
           (todo "TODO|PROJ|STRT"
-                ((org-agenda-overriding-header "Active tasks")))))
+                ((org-agenda-overriding-header "Unscheduled active tasks")
+                 (org-agenda-todo-ignore-scheduled 'all)))))
         ("h" "personal tasks" tags-todo "personal")
         ("w" "work tasks" tags-todo "work")
         ("r" "Review: week ahead + stuck items"
@@ -327,19 +340,25 @@
               (when (bound-and-true-p evil-mode)
                 (evil-insert-state))))
 
+  (defun +org-journal-close-buffer ()
+    "Close the journal buffer, deleting its window if another is available."
+    (if (one-window-p t)
+        (kill-buffer (current-buffer))
+      (kill-buffer-and-window)))
+
   (defun +org-journal-save-entry-and-exit ()
-    "Save; if the buffer holds a fresh entry, also kill the window."
+    "Save and close the buffer if it holds a fresh entry."
     (interactive)
     (save-buffer)
     (when +org-journal-close-on-save
-      (kill-buffer-and-window)))
+      (+org-journal-close-buffer)))
   (define-key org-journal-mode-map (kbd "C-x C-s") #'+org-journal-save-entry-and-exit)
 
   (defun +org-journal-save-and-quit ()
-    "Save the buffer and kill the window, unconditionally."
+    "Save and close the journal buffer."
     (interactive)
     (save-buffer)
-    (kill-buffer-and-window))
+    (+org-journal-close-buffer))
 
   ;; Buffer-local `:w' = save (+close if fresh entry); `:wq'/`:x' = always close.
   (add-hook 'org-journal-mode-hook
