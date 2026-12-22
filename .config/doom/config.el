@@ -203,6 +203,13 @@
 (setq diary-file (expand-file-name "anniversaries" org-directory)
       org-agenda-include-diary t)
 
+(defun +org-agenda-start-today-h ()
+  (setq-default org-agenda-start-day nil))
+
+;; Apply after Doom sets its agenda defaults, including when Org loads lazily.
+(add-hook 'org-load-hook #'+org-agenda-start-today-h 90)
+(+org-agenda-start-today-h)
+
 (setq org-agenda-custom-commands
       '(("d" "Day: agenda + active tasks"
          ((agenda "" ((org-agenda-span 1)
