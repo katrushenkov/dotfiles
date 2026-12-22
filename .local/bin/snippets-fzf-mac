@@ -1,8 +1,18 @@
 #!/usr/bin/env bash
-# Pick a snippet with fzf and print it to stdout. Meant to be run via terminal-picker.
-set -euo pipefail
+# Enter pastes the snippet. Option-Enter copies it.
+set -uo pipefail
 
-rg --no-config -v '^#|^$' ~/.local/src/datagrip/snippets \
-    | fzf --no-sort --prompt='snippet> ' \
-          --delimiter=' #' --with-nth=1.. \
-    | awk -F ' #' '{printf "%s", $1}'
+snippets="${SNIPPETS_FILE:-$HOME/.local/src/datagrip/snippets}"
+candidates="$(rg --no-config -v '^#|^$' "$snippets")" || exit "$?"
+selection="$(fzf --no-sort --prompt='snippet> ' --expect=alt-enter \
+    --header='enter: paste · ⌥enter: copy' <<<"$candidates")" || exit "$?"
+key="${selection%%$'\n'*}"
+[[ "$selection" == *$'\n'* ]] || exit 0
+snippet="${selection#*$'\n'}"
+snippet="${snippet%%' #'*}"
+[[ -n "$snippet" ]] || exit 0
+if [[ "$key" == alt-enter ]]; then
+    printf '#!copy\n%s' "$snippet"
+else
+    printf '#!paste\n%s' "$snippet"
+fi

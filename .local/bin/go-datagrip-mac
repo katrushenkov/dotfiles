@@ -11,10 +11,11 @@ cd "$root"
 # rg --files honours .gitignore and skips hidden files; newest first.
 # --tiebreak=index keeps that order among equal-score matches (with --exact
 # most of them tie, and the default tiebreak would prefer shorter paths).
-out="$(rg --no-config --files --sortr=modified \
-    | fzf --tiebreak=index --prompt='file> ' --expect=ctrl-o \
-          --header='enter: nvim · ctrl-o: paste path · ctrl-/: preview' \
-          --preview='bat --color=always --style=plain --line-range=:200 {}')" || exit 0
+files="$(rg --no-config --files --sortr=modified)" || exit "$?"
+out="$(fzf --tiebreak=index --prompt='file> ' --expect=ctrl-o \
+    --header='enter: nvim · ctrl-o: paste path · ctrl-/: preview' \
+    --preview='bat --color=always --style=plain --line-range=:200 -- {}' \
+    <<<"$files")" || exit "$?"
 
 key="$(sed -n 1p <<<"$out")"
 file="$(sed -n 2p <<<"$out")"

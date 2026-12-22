@@ -1,18 +1,7 @@
 #!/usr/bin/env bash
 #
-# Pick a gopass entry and one of its fields with fzf, print the value to stdout.
-# macOS port of gopass-menu: no wtype, the wrapper does the pasting.
-#
-#   terminal-picker --clear-after 45 gopass-fzf-mac
-#
-# Entry layout is pass(1)'s: first line is the password, the rest are
-# "key: value" pairs.
-#
-# The "autotype" choice needs more than one paste, so it emits terminal-picker's
-# action script (see play_autotype there) instead of a bare value.
-#
-# Kept to bash 3.2 -- that is the only bash macOS ships, so no mapfile,
-# no associative arrays, no ${var,,}.
+# Pick a gopass entry and a field. terminal-picker handles delivery.
+# Compatible with the Bash 3.2 shipped by macOS.
 
 set -uo pipefail
 
@@ -23,14 +12,17 @@ die() { printf '%s: %s\n' "${0##*/}" "$1" >&2; exit 1; }
 
 pick() { fzf --no-sort --prompt="$1> "; }
 
-# First "key: value" line for the given key, value only.
+# Reserved metadata keys are case-insensitive. Custom keys retain their case.
 field_value() {
-    printf '%s\n' "$body" | awk -v k="$1" '
-        substr($0, 1, length(k) + 1) == k ":" {
-            v = substr($0, length(k) + 2)
-            sub(/^[[:blank:]]+/, "", v)
-            print v
-            exit
+    printf '%s\n' "$body" | FIELD_KEY="$1" FIELD_FOLD="${2:-0}" awk '
+        /^[[:alnum:][:blank:]+#@_-]+:[[:blank:]]/ {
+            colon = index($0, ":")
+            key = substr($0, 1, colon - 1)
+            if (ENVIRON["FIELD_FOLD"] == "1") key = tolower(key)
+            if (key != ENVIRON["FIELD_KEY"]) next
+            value = substr($0, colon + 1)
+            sub(/^[[:blank:]]+/, "", value)
+            if (value != "") { print value; exit }
         }'
 }
 
@@ -54,14 +46,16 @@ emit_default_autotype() {
 # Custom ':autotype' field: a word sequence, same vocabulary as the original.
 emit_custom_autotype() {
     local word value otp=""
-    # Read the OTP up front: die inside $(...) would only end the subshell,
-    # and an empty value would be pasted with exit status 0.
-    case " $autotype_spec " in
-        *" :otp "*) otp="$(otp_value)" || exit 1 ;;
-    esac
+    local -a words
+    read -r -a words <<<"$autotype_spec"
+    for word in "${words[@]}"; do
+        if [[ "$word" == :otp ]]; then
+            otp="$(otp_value)" || return 1
+            break
+        fi
+    done
     printf '#!autotype\n'
-    set -f  # split into words below, but no globbing of e.g. "*"
-    for word in $autotype_spec; do  # unquoted on purpose: split into words
+    for word in "${words[@]}"; do
         case "$word" in
             :delay) printf 'delay 1\n' ;;
             :tab)   printf 'key tab\n' ;;
@@ -89,39 +83,46 @@ command -v fzf >/dev/null || die "fzf is not installed"
 entries="$(gopass ls -f)" || die "cannot list the gopass store"
 [[ -n "$entries" ]] || die "gopass store is empty"
 
-name="$(printf '%s\n' "$entries" | pick Pass)" || exit 0
+name="$(pick Pass <<<"$entries")" || exit "$?"
 [[ -n "$name" ]] || exit 0
-grep -qxF -- "$name" <<<"$entries" || die "no such entry: $name"
+grep -qxF -- "$name" <<<"$entries" || die "selected entry does not exist"
 
-# --nosync: an autosync round trip would stall the popup on the network.
-secret="$(gopass show -n -f --nosync -- "$name")" || die "cannot decrypt: $name"
-[[ -n "$secret" ]] || die "entry is empty: $name"
+# Avoid an autosync round trip while the popup is open.
+secret="$(gopass show -n -f --nosync -- "$name")" || die "cannot decrypt the selected entry"
+[[ -n "$secret" ]] || die "selected entry is empty"
 
-password="$(printf '%s\n' "$secret" | sed -n '1p')"
-body="$(printf '%s\n' "$secret" | sed -n '2,$p')"
-
-# The autotype field drives the sequence, so keep it out of the field list.
-keys="$(printf '%s\n' "$body" \
-    | sed -n 's/^\([[:alnum:] +#@_-]\{1,\}\):[[:blank:]].*/\1/p' \
-    | grep -vix "$AUTOKEY" || true)"
-
-autotype_spec="$(field_value "$AUTOKEY")"
-username="$(field_value "$USERKEY")"
+password="${secret%%$'\n'*}"
+body=""
+[[ "$secret" != "$password" ]] && body="${secret#*$'\n'}"
+autotype_spec="$(field_value "$AUTOKEY" 1)"
+username="$(field_value "$USERKEY" 1)"
+url="$(field_value url 1)"
 [[ -n "$username" ]] || username="${name##*/}"
 
-options="$AUTOKEY
-password"
-[[ -n "$keys" ]] && options="$options$(printf '\n%s' "$keys")"
-# No user field? The entry name is the usual login, offer it as one.
-grep -qix "$USERKEY" <<<"$keys" || options="$options
-$USERKEY"
-case "$secret" in
-    *otpauth://*) options="$options
-otp" ;;
-esac
+keys="$(printf '%s\n' "$body" | awk '
+    /^[[:alnum:][:blank:]+#@_-]+:[[:blank:]]/ {
+        colon = index($0, ":")
+        key = substr($0, 1, colon - 1)
+        value = substr($0, colon + 1)
+        if (value !~ /[^[:blank:]]/ || seen[key]++) next
+        if (tolower(key) !~ /^(autotype|user|password|url|otp)$/) print key
+    }')"
 
-field="$(printf '%s\n' "$options" | pick Field)" || exit 0
+options=("$AUTOKEY" "$USERKEY" password)
+if grep -Eq '^([[:alnum:][:blank:]+#@_-]+:[[:blank:]]+)?otpauth://(totp|hotp)/' <<<"$secret"; then
+    options+=(otp)
+elif [[ -n "$(field_value otp 1)" ]]; then
+    options+=('OTP field (paste)')
+fi
+if [[ -n "$url" ]]; then
+    options+=('URL (paste)')
+    options+=('Open URL (browser)')
+fi
+
+candidates="$(printf '%s\n' "${options[@]}"; printf '%s' "$keys")"
+field="$(pick Field <<<"$candidates")" || exit "$?"
 [[ -n "$field" ]] || exit 0
+grep -qxF -- "$field" <<<"$candidates" || die "selected field does not exist"
 
 case "$field" in
     "$AUTOKEY")
@@ -130,13 +131,16 @@ case "$field" in
         else
             emit_default_autotype
         fi
-        exit 0
+        exit "$?"
         ;;
     password) value="$password" ;;
-    otp)      value="$(otp_value)" || exit 1 ;;
+    otp) value="$(otp_value)" || exit 1 ;;
+    'OTP field (paste)') value="$(field_value otp 1)" ;;
     "$USERKEY") value="$username" ;;
-    *)        value="$(field_value "$field")" ;;
+    'URL (paste)') value="$url" ;;
+    'Open URL (browser)') printf '#!open %s\n' "$url"; exit 0 ;;
+    *) value="$(field_value "$field")" ;;
 esac
 
-[[ -n "$value" ]] || die "field is empty: $field"
-printf '%s' "$value"
+[[ -n "$value" ]] || die "selected field is empty"
+printf '#!paste\n%s' "$value"

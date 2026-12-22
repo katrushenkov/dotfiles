@@ -1,54 +1,34 @@
--- Chooser на Hyper+X: сниппеты и быстрые действия из chooser_items.lua.
--- Формат записей, плейсхолдеры и модификаторы описаны в chooser_items.lua.
+-- Hyper+X snippets and actions from chooser_items.lua.
 
 local util = require("util")
+local pickerPaste = require("picker_paste")
 
 local M = {}
 
 local ITEMS_FILE = hs.configdir .. "/chooser_items.lua"
-local USAGE_KEY = "textChooser.usage" -- hs.settings: { [id] = число выборов }
+local USAGE_KEY = "textChooser.usage" -- Selection count by ID.
 
--- Сохранить текущий буфер, вставить текст, затем восстановить.
--- readAllData сохраняет все типы (картинки, файлы, RTF), а не только текст.
--- Сама вставка мгновенная; задержка только перед восстановлением, чтобы
--- приложение успело прочитать буфер по ⌘V. 0.1 с мало: Electron, JetBrains,
--- RDP/VNC читают буфер позже и вставляют уже восстановленный старый.
-local RESTORE_DELAY = 0.35
 
-function M.pasteText(text)
-	local saved = hs.pasteboard.readAllData()
-	hs.pasteboard.setContents(text)
-	local ours = hs.pasteboard.changeCount()
-	hs.eventtap.keyStroke({ "cmd" }, util.key("v"), 20000)
-	hs.timer.doAfter(RESTORE_DELAY, function()
-		-- За это время в буфер скопировали что-то ещё — не затирать.
-		if hs.pasteboard.changeCount() ~= ours then return end
-		if saved and next(saved) then
-			hs.pasteboard.writeAllData(saved)
-		else
-			hs.pasteboard.clearContents()
-		end
-	end)
-end
-
--- ⇧Enter: набирать, только когда Shift отпущен (потолок 1 с), иначе он
--- примешивается к синтетическим нажатиям.
-local function typeWhenShiftReleased(text, tries)
+-- Wait up to one second for Shift to be released before typing.
+local function typeWhenShiftReleased(text, target, tries)
 	tries = tries or 50
-	if tries <= 0 or not hs.eventtap.checkKeyboardModifiers().shift then
-		hs.eventtap.keyStrokes(text)
-	else
-		hs.timer.doAfter(0.02, function() typeWhenShiftReleased(text, tries - 1) end)
+	if hs.eventtap.checkKeyboardModifiers().shift then
+		if tries > 0 then hs.timer.doAfter(0.02, function() typeWhenShiftReleased(text, target, tries - 1) end) end
+		return
 	end
+	local app = pickerPaste.focusedApp(target)
+	if app then hs.eventtap.keyStrokes(text, app) end
 end
 
-local items, prevWin = {}, nil
+local items, prevWin, prevTarget = {}, nil, {}
+
+M.pasteText = pickerPaste.pasteText
 
 local function loadItems()
 	local ok, res = pcall(dofile, ITEMS_FILE)
 	if not ok or type(res) ~= "table" then
 		hs.alert.show("chooser_items.lua: " .. tostring(res), 5)
-		return items -- оставляем прошлый рабочий список
+		return items -- Keep the previous working list.
 	end
 	return res
 end
@@ -57,7 +37,7 @@ local function itemId(item)
 	return item.id or item.text
 end
 
--- Подставить плейсхолдеры. nil — пользователь отменил {input}.
+-- Expand placeholders. A cancelled input dialog returns nil.
 local function expand(s)
 	local cancelled = false
 	local out = s:gsub("{(%a+):?([^}]*)}", function(name, arg)
@@ -75,10 +55,10 @@ local function expand(s)
 			end
 			return value
 		end
-		return nil -- неизвестное имя оставляем как есть
+		return nil -- Keep unknown placeholders verbatim.
 	end)
 	if cancelled then return nil end
-	-- Диалог забрал фокус — вернуть его окну, где был вызван chooser.
+	-- Restore focus after the input dialog.
 	if out ~= s and prevWin then prevWin:focus() end
 	return out
 end
@@ -94,18 +74,17 @@ end
 -- mode: "paste" (Enter), "copy" (⌥Enter), "type" (⇧Enter)
 local function deliver(text, mode)
 	if mode == "copy" then
-		hs.pasteboard.setContents(text)
-		hs.alert.show("Скопировано")
+		if pickerPaste.deliver("copy", text) then hs.alert.show("Скопировано") end
 	elseif mode == "type" then
-		typeWhenShiftReleased(text)
+		typeWhenShiftReleased(text, prevTarget)
 	else
-		M.pasteText(text)
+		M.pasteText(text, prevTarget)
 	end
 end
 
 local function perform(item, mode)
 	if item.fn then
-		item.fn()
+		item.fn(prevTarget)
 	elseif item.shell then
 		if mode == "copy" then return deliver(item.shell, "copy") end
 		runShell(item.shell)
@@ -133,7 +112,7 @@ local function describe(item)
 	return ""
 end
 
--- Частые сверху; при равенстве — порядок из файла.
+-- Sort by frequency, then by file order.
 local function buildChoices()
 	local usage = hs.settings.get(USAGE_KEY) or {}
 	local order = {}
@@ -147,7 +126,7 @@ local function buildChoices()
 	local choices = {}
 	for _, o in ipairs(order) do
 		local item = items[o.i]
-		-- В choices только строки: hs.chooser не хранит функции.
+		-- Pass strings and the item index to hs.chooser.
 		choices[#choices + 1] = { text = item.text, subText = describe(item), idx = o.i }
 	end
 	return choices
@@ -174,13 +153,14 @@ M.chooser = chooser
 
 function M.show()
 	prevWin = hs.window.focusedWindow()
+	prevTarget = pickerPaste.target(prevWin)
 	items = loadItems()
 	chooser:choices(buildChoices())
 	chooser:query("")
 	chooser:show()
 end
 
--- Сбросить счётчики частоты: hs -c 'textChooser.resetUsage()'
+-- Reset usage with hs -c 'textChooser.resetUsage()'.
 function M.resetUsage()
 	hs.settings.clear(USAGE_KEY)
 end

@@ -1,22 +1,9 @@
--- Записи для Hyper+X (text_chooser.lua). Файл перечитывается при каждом
--- открытии chooser'а — reload Hammerspoon не нужен.
---
--- Поля записи:
---   text     заголовок (по нему поиск). Без действия ниже — вставляется он сам.
---   subText  описание (поиск идёт и по нему)
---   id       ключ для счётчика частоты (по умолчанию text)
--- Действие (одно из):
---   paste = "..."            вставить текст
---   shell = "..."            выполнить в login shell (ошибка — alert)
---   open  = "url или путь"   открыть через macOS
---   app   = "bundle.id"      запустить или перейти в приложение
---   fn    = function() end   произвольный Lua
---
--- Плейсхолдеры в paste/open/text: {date} {time} {datetime} {clipboard}
--- {input} или {input:Подсказка} — спросить значение в диалоге.
---
--- Enter — вставить, ⌥Enter — только скопировать, ⇧Enter — набрать посимвольно.
--- (⌥/⇧ действуют на paste/text; fn-записи сами решают, что делать.)
+-- Hyper+X reads this file on demand.
+-- text and subText are searchable. id defaults to text for usage counts.
+-- Actions: paste text, run shell in a login shell, open a URL/path, activate app, or call fn.
+-- With no action, paste text itself.
+-- Placeholders: {date}, {time}, {datetime}, {clipboard}, {input}, {input:Label}.
+-- Enter pastes, Option-Enter copies, Shift-Enter types. fn handles its own action.
 
 local util = require("util")
 
@@ -27,8 +14,7 @@ local NVIM = "/opt/homebrew/bin/nvim"
 local OMNIWMCTL = util.OMNIWMCTL
 local OMNIWM_ID = "com.barut.OmniWM"
 
--- Открыть файл в запущенном Doom Emacs (emacsclient) и показать его, как
--- Hyper+E (util.focusEmacs). Emacs не запущен — nvim в новом окне kitty.
+-- Edit in Doom Emacs when running, otherwise open nvim in Kitty.
 local function edit(path)
 	path = path:gsub("^~", HOME)
 	return function()
@@ -41,12 +27,12 @@ local function edit(path)
 				hs.alert.show("emacsclient: " .. ((err or ""):match("[^\n]+") or code))
 				return
 			end
-			util.focusEmacs()
+			require("app_windows").focusEmacs()
 		end)
 	end
 end
 
--- Текст из буфера; nil и alert, если пусто.
+-- Alert if the clipboard has no text.
 local function clipboardText()
 	local s = hs.pasteboard.getContents()
 	if not s or s == "" then
@@ -56,10 +42,9 @@ local function clipboardText()
 	return s
 end
 
--- Взять текст из буфера, преобразовать f(s) и вставить результат.
--- Буфер после вставки восстанавливается (pasteText), исходный текст в нём остаётся.
+-- Transform clipboard text, paste the result, and restore the clipboard.
 local function clip(f)
-	return function()
+	return function(target)
 		local s = clipboardText()
 		if not s then return end
 		local ok, res = pcall(f, s)
@@ -67,14 +52,14 @@ local function clip(f)
 			hs.alert.show("Не получилось: " .. tostring(ok and "пустой результат" or res))
 			return
 		end
-		pasteText(res)
+		pasteText(res, target)
 	end
 end
 
--- Случайная строка из /dev/urandom без похожих символов (0/O, 1/l/I).
+-- Draw from /dev/urandom with ambiguous characters omitted.
 local function password(len)
 	local cs = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
-	local limit = 256 - 256 % #cs -- отбрасываем «хвост», чтобы не было перекоса
+	local limit = 256 - 256 % #cs -- Reject the remainder to avoid sampling bias.
 	local out = {}
 	local f = assert(io.open("/dev/urandom", "rb"))
 	while #out < len do
@@ -90,11 +75,10 @@ local function password(len)
 	return table.concat(out)
 end
 
--- jq по буферу асинхронно (util.task) и вставка результата. Буфер идёт через
--- временный файл: jq читает его аргументом, stdin не нужен.
+-- Run jq asynchronously on clipboard data from a temporary file.
 local function jq(...)
 	local args = { ... }
-	return function()
+	return function(target)
 		local s = clipboardText()
 		if not s then return end
 		local tmp = os.tmpname()
@@ -109,7 +93,7 @@ local function jq(...)
 				hs.alert.show("jq: " .. ((err or ""):match("[^\n]+") or code))
 				return
 			end
-			pasteText((out:gsub("\n$", "")))
+			pasteText((out:gsub("\n$", "")), target)
 		end)
 	end
 end
@@ -119,43 +103,38 @@ return {
 		text = "text-snippet-insert",
 		subText = "",
 	},
-	--	{
-	--		text = "Запрещено: приветствия, лирические отступления, эмоции, оценочные суждения, маркетинговые клише.
-	--Разрешено: только факты и логические выводы на их основе.
-	--Если данных нет — ответь "Не найдено".
-	--При нехватке данных: "Информация отсутствует."
-	--Фактологичность: Опирайся только на проверенные данные. Не додумывай и не фантазируй.
-	--Обработка незнания: Если ты не знаешь ответа или информации недостаточно для однозначного ответа, ты обязан написать ровно одну фразу: "Данные отсутствуют".
-	--Язык: Сухой, технический, без прилагательных, выражающих личное мнение.",
-	--		subText = "",
-	--	},
+	-- {
+	--     text = "Use verified facts and deductions only. Omit greetings, opinions, and marketing language. "
+	--         .. "If the answer cannot be determined, reply only: Data unavailable.",
+	--     subText = "",
+	-- },
 	{
 		text = "Лучшие regards,\nИмя Фамилия",
 		subText = "Подпись",
 	},
 
-	-- Текст ---------------------------------------------------------------
+	-- Text
 	{ text = "Дата", paste = "{date}", subText = "вставить: 2026-11-01" },
 	{ text = "Дата и время", paste = "{datetime}", subText = "вставить: 2026-11-01 14:05" },
 	{
 		text = "Время UTC (ISO 8601)",
 		subText = "вставить: 2026-11-01T11:05:00Z",
-		fn = function() pasteText(os.date("!%Y-%m-%dT%H:%M:%SZ")) end,
+		fn = function(target) pasteText(os.date("!%Y-%m-%dT%H:%M:%SZ"), target) end,
 	},
 	{ text = "Длинное тире —", paste = "—", subText = "em dash" },
 	{ text = "Кавычки-ёлочки «»", paste = "«{clipboard}»", subText = "текст из буфера в «ёлочках»" },
 	{
 		text = "UUID",
 		subText = "вставить случайный uuid v4",
-		fn = function() pasteText(hs.host.uuid():lower()) end,
+		fn = function(target) pasteText(hs.host.uuid():lower(), target) end,
 	},
 	{
 		text = "Пароль 24 символа",
 		subText = "сгенерировать и вставить (буквы и цифры)",
-		fn = function() pasteText(password(24)) end,
+		fn = function(target) pasteText(password(24), target) end,
 	},
 
-	-- Буфер обмена: преобразовать и вставить -------------------------------
+	-- Clipboard transformations
 	{
 		text = "Вставить без форматирования",
 		subText = "буфер как чистый текст",
@@ -196,7 +175,7 @@ return {
 		end),
 	},
 
-	-- Система ---------------------------------------------------------------
+	-- System
 	{
 		text = "Заблокировать экран",
 		subText = "lock screen",
@@ -224,7 +203,7 @@ return {
 		end,
 	},
 
-	-- OmniWM / Hammerspoon / пикеры ----------------------------------------
+	-- OmniWM, Hammerspoon, and pickers
 	{
 		text = "OmniWM: перезапустить",
 		subText = "помогает, когда окно застряло с isAppHidden",
@@ -266,7 +245,7 @@ return {
 		shell = "pkill -f kitty-quick-access; true",
 	},
 
-	-- Конфиги (Emacs, если запущен, иначе nvim в kitty) ---------------------
+	-- Configuration files (Emacs or nvim in Kitty)
 	{ text = "Конфиг: Hammerspoon init.lua", subText = "edit", fn = edit("~/.config/hammerspoon/init.lua") },
 	{ text = "Конфиг: chooser_items.lua", subText = "edit: этот список", fn = edit("~/.config/hammerspoon/chooser_items.lua") },
 	{ text = "Конфиг: OmniWM settings.luau", subText = "edit", fn = edit("~/.config/omniwm/settings.luau") },

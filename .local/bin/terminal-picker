@@ -39,7 +39,8 @@ do_paste=1
 do_restore=1
 clear_after=0
 do_warm=0
-last_clip=""
+emit=0
+literal=0
 
 # stderr is discarded when launched from a GUI app, so also surface failures
 # as a notification -- otherwise the popup just silently never appears.
@@ -60,6 +61,8 @@ die() {
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --no-paste) do_paste=0; shift ;;
+        --emit) emit=1; shift ;;
+        --literal) literal=1; shift ;;
         # For targets that act on the selection themselves (open a browser,
         # focus a window). Yanking focus back would steal it from whatever the
         # target just brought up.
@@ -315,10 +318,13 @@ fi
 [[ $# -gt 0 ]] || die "usage: ${0##*/} [--backend kitty|wezterm] [--no-paste] <script> [args...]"
 
 target="$1"; shift
+target_name="$target"
 if [[ "$target" != */* ]]; then
-    target="$(command -v -- "$target")" || die "not found in PATH: $1"
+    target="$(command -v -- "$target")" || die "not found in PATH: $target_name"
 fi
-[[ -x "$target" ]] || die "not executable: $target"
+# Both backends start the command from HOME.
+[[ "$target" == /* ]] || target="$PWD/$target"
+[[ -x "$target" && ! -d "$target" ]] || die "not executable: $target"
 
 # One popup at a time: a second hotkey press while a picker is open brings the
 # open popup back to front instead of stacking another one on top of it.
@@ -340,9 +346,13 @@ if ! mkdir "$lock_dir" 2>/dev/null; then
 fi
 printf '%s' "$$" >"$lock_dir/pid"
 
-work_dir="$(mktemp -d "${TMPDIR:-/tmp}/terminal-picker.XXXXXX")"
-trap 'rm -rf "$work_dir" "$lock_dir"' EXIT
-result_file="$work_dir/result"
+work_dir=""
+trap '[[ -z "$work_dir" ]] || rm -rf "$work_dir"; rm -rf "$lock_dir"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+work_dir="$(mktemp -d "${TMPDIR:-/tmp}/terminal-picker.XXXXXX")" || die "cannot create picker workspace"
+result_pipe="$work_dir/result"
+mkfifo -m 600 "$result_pipe" || die "cannot create picker result pipe"
 err_file="$work_dir/stderr"
 status_file="$work_dir/status"
 
@@ -376,6 +386,13 @@ EOF
 )"
 fi
 
+# Hammerspoon hotkeys capture the native window before starting this task.
+# Direct CLI callers use the same clipboard service over Hammerspoon IPC.
+native_pid="" native_id=""
+if (( ! emit && do_paste )); then
+    read -r native_pid native_id <<<"$(hs -q -c 'return require("picker_paste").focusedWindow()' 2>/dev/null)"
+fi
+
 # POSIX single-quoting, so the command is parsed the same by bash and zsh.
 quote() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
 
@@ -390,12 +407,21 @@ inner="export FZF_DEFAULT_OPTS=$(quote "$FZF_DEFAULT_OPTS"); "
 for arg in "$target" "$@"; do
     inner+="$(quote "$arg") "
 done
-inner+="> $(quote "$result_file") 2> $(quote "$err_file"); echo \$? > $(quote "$status_file")"
+inner+="> $(quote "$result_pipe") 2> $(quote "$err_file"); printf '%s\\n' \$? > $(quote "$status_file")"
 
-# fzf writes its UI to /dev/tty, so redirecting stdout keeps the popup usable.
-"${backend}_run" "${SHELL:-/bin/bash}" -lc "$inner"
-
-result="$(< "$result_file")"
+# Keep a writer open until the popup exits, including on launch failure.
+# Close it in the backend itself so a persistent terminal cannot inherit it.
+result="$(
+    (
+        exec 3>"$result_pipe"
+        "${backend}_run" "${SHELL:-/bin/bash}" -lc "$inner" 3>&-
+    ) >/dev/null &
+    cat "$result_pipe"
+    wait "$!"
+    printf '.'
+)"
+# Keep trailing newlines in the payload through command substitution.
+result="${result%.}"
 status="$(cat "$status_file" 2>/dev/null)"
 
 # "force": even with --no-restore -- when the target didn't bring up an app of
@@ -429,103 +455,71 @@ end run
 EOF
 }
 
-# Empty status: the popup was closed by hand. 130 is Esc/Ctrl-C in fzf, and
-# a bare 1 with nothing on stderr is fzf's "no match" -- both are a cancel.
-if [[ -n "$status" && "$status" != 0 && "$status" != 130 ]]; then
+# Only a successful target can produce an action. A closed panel can leave
+# partial output with no status, and fzf can cancel after producing output.
+if [[ "$status" != 0 ]]; then
+    restore_focus force
+    case "$status" in
+        ''|130) exit 0 ;;
+    esac
     err="$(sed $'s/\x1b\\[[0-9;]*[a-zA-Z]//g' "$err_file" 2>/dev/null \
         | grep -v '^[[:space:]]*$' | tail -n 3)"
-    if [[ -n "$err" || "$status" != 1 ]]; then
-        restore_focus force
-        notify "${err:-${target##*/} exited with status $status}"
-        exit 1
-    fi
+    [[ "$status" == 1 && -z "$err" && -z "$result" ]] && exit 0
+    die "${err:-${target##*/} exited with status $status}"
 fi
 
 [[ -n "$result" ]] || { restore_focus force; exit 0; }
 
-# A target that opened something itself (a url in the browser) emits
-# "#!focus [<omniwm-window-id>]": focus that window -- OmniWM switches to its
-# workspace -- once the popup is gone, and skip the restore. Without an id
-# just leave focus alone. An empty result would count as a cancel instead.
-if [[ "$result" == "#!focus"* ]]; then
-    id="${result#"#!focus"}"
-    id="${id# }"
-    [[ -n "$id" ]] && omniwmctl window focus "$id" >/dev/null 2>&1
-    exit 0
-fi
-
-# A target that wants the selection opened rather than pasted emits
-# "#!open <path>": open it and leave focus with whatever app it brings up.
-if [[ "$result" == "#!open "* ]]; then
-    open -- "${result#"#!open "}"
-    exit 0
-fi
-
-send_paste() {
-    sleep "$PASTE_DELAY"
-    # key code 9 is V; `keystroke "v"` looks the letter up in the active
-    # layout and sends nothing (or the wrong key) under Russian.
-    osascript -e 'tell application "System Events" to key code 9 using command down' \
-        >/dev/null 2>&1
-}
-
-# Key codes rather than AppleScript key constants -- they don't depend on the
-# active keyboard layout.
-send_key() {
-    local code
-    case "$1" in
-        tab)          code=48 ;;
-        return|enter) code=36 ;;
-        space)        code=49 ;;
-        *)            return 0 ;;
+action="paste"
+payload="$result"
+if (( ! literal )); then
+    header="${result%%$'\n'*}"
+    case "$header" in
+        '#!focus'|'#!focus '*)
+            id="${header#'#!focus'}"
+            id="${id# }"
+            if [[ -n "$id" ]] && ! omniwmctl window focus "$id" >/dev/null 2>&1; then
+                die "cannot focus the selected window"
+            fi
+            exit 0
+            ;;
+        '#!open '*)
+            if ! open -- "${header#'#!open '}"; then
+                restore_focus force
+                die "cannot open the selection"
+            fi
+            exit 0
+            ;;
+        '#!paste'|'#!copy'|'#!autotype')
+            [[ "$result" != "$header" ]] || die "picker action has no payload"
+            action="${header#'#!'}"
+            payload="${result#*$'\n'}"
+            ;;
     esac
-    osascript -e "tell application \"System Events\" to key code $code" >/dev/null 2>&1
-}
-
-# A target that needs more than one paste (username <Tab> password) emits an
-# action script instead of a bare value: "#!autotype" followed by one command
-# per line. Values are base64 so they survive newlines and quoting untouched.
-#
-#   paste <base64>   put it on the clipboard and press cmd+V
-#   key tab|return|space
-#   delay <seconds>
-play_autotype() {
-    local line cmd arg
-    while IFS= read -r line; do
-        cmd="${line%% *}"
-        arg="${line#* }"
-        [[ "$arg" == "$line" ]] && arg=""
-        case "$cmd" in
-            paste)
-                last_clip="$(printf '%s' "$arg" | base64 -d)"
-                printf '%s' "$last_clip" | pbcopy
-                send_paste
-                ;;
-            key)   send_key "$arg" ;;
-            delay) sleep "$arg" ;;
-        esac
-    done < <(printf '%s\n' "$result" | tail -n +2)
-}
-
-(( clear_after )) && previous_clip="$(pbpaste)"
-
-if [[ "${result%%$'\n'*}" == "#!autotype" ]]; then
-    restore_focus
-    play_autotype
-else
-    last_clip="$result"
-    printf '%s' "$result" | pbcopy
-    restore_focus
-    (( do_paste )) && send_paste
 fi
 
-# Held in the subshell's memory, never on disk, and it outlives us. Only put the
-# old clipboard back if ours is still there -- otherwise we'd clobber whatever
-# the user copied in the meantime.
-if (( clear_after )); then
-    (
-        trap '' HUP
-        sleep "$clear_after"
-        [[ "$(pbpaste)" == "$last_clip" ]] && printf '%s' "$previous_clip" | pbcopy
-    ) >/dev/null 2>&1 &
+if (( ! do_paste )); then
+    [[ "$action" != autotype ]] || { restore_focus force; die "autotype requires paste"; }
+    action="copy"
+fi
+
+restore_focus
+encoded="$(printf '%s' "$payload" | base64 | tr -d '\n')" || die "cannot encode the picker result"
+if (( emit )); then
+    printf '%s\n%s' "$action" "$encoded"
+    exit 0
+fi
+
+# Send the payload on stdin, keeping it out of argv and out of regular files.
+# Only base64 text and digit-validated numbers become Lua literals.
+if [[ "$action" != copy && ! "${native_pid:-}:${native_id:-}" =~ ^[0-9]+:[0-9]+$ ]]; then
+    die "cannot identify the destination window in Hammerspoon"
+fi
+[[ "$PASTE_DELAY" =~ ^([0-9]+([.][0-9]*)?|[.][0-9]+)$ ]] || die "invalid PASTE_DELAY"
+delay="$clear_after"
+[[ "$delay" =~ ^0+$ ]] && delay=0
+if ! answer="$(printf 'return require("picker_paste").deliver("%s", hs.base64.decode("%s"), %s, %s, %s, %s)\n' \
+    "$action" "$encoded" "${native_pid:-0}" "${native_id:-0}" "$delay" "$PASTE_DELAY" \
+    | hs -q 2>/dev/null)" || [[ "$answer" != true ]]; then
+    die "Hammerspoon could not deliver the picker result"
 fi
