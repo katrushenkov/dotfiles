@@ -201,7 +201,10 @@
 ;; Keep generated anniversaries in a separate diary file.  `contacts.org'
 ;; remains a normal contact database and is never used as `diary-file'.
 (setq diary-file (expand-file-name "anniversaries" org-directory)
-      org-agenda-include-diary t)
+      org-agenda-include-diary t
+      diary-show-holidays-flag nil)
+
+(setq org-agenda-use-time-grid nil)
 
 (defun +org-agenda-start-today-h ()
   (setq-default org-agenda-start-day nil))
