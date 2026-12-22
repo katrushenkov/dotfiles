@@ -116,7 +116,7 @@
              ("r" "Reminder" entry
               (file "reminders.org")
               "* TODO %^{Напоминание}\nSCHEDULED: %^T"
-              :immediate-finish t)
+              :immediate-finish t :after-finalize +org-refresh-appt-after-capture-h)
              ("n" "Personal notes" entry
               (file+headline +org-capture-notes-file "Inbox")
               "* %?\n%i" :prepend t)
@@ -221,8 +221,9 @@
 ;; Desktop notification at the exact time of any timed SCHEDULED/DEADLINE.
 (defvar +org-appt-timer nil)
 (defvar +org-appt-save-timer nil)
+;; Start the reminder timer even before the first Org or journal buffer.
 (use-package! appt
-  :after org
+  :demand t
   :config
   (setq appt-message-warning-time 0
         appt-display-interval 1
@@ -239,6 +240,9 @@
         appt-delete-window-function #'ignore)
   (appt-activate 1)
   (defun +org-refresh-appt ()
+    (when (timerp +org-appt-save-timer)
+      (cancel-timer +org-appt-save-timer)
+      (setq +org-appt-save-timer nil))
     ;; Keep "No event to add" / "Added N events" out of the echo area
     ;; (they still land in *Messages*).
     (let ((inhibit-message t))
@@ -247,7 +251,11 @@
   ;; First tick runs right away, so no separate initial refresh.
   (when (timerp +org-appt-timer) (cancel-timer +org-appt-timer))
   (setq +org-appt-timer (run-at-time nil (* 10 60) #'+org-refresh-appt))
-  (add-hook 'org-capture-after-finalize-hook #'+org-refresh-appt)
+  ;; Clear the old global hook when this config is reloaded.
+  (remove-hook 'org-capture-after-finalize-hook #'+org-refresh-appt)
+  (defun +org-refresh-appt-after-capture-h ()
+    (unless org-note-abort
+      (+org-refresh-appt)))
   ;; Refresh after saving any agenda file, deferred to idle so :w stays instant.
   (add-hook 'after-save-hook
             (defun +org-refresh-appt-on-save-h ()
@@ -312,9 +320,9 @@
 
 ;;; Journal
 
-;; :demand so the calendar has entry marks and org-journal's keys from the start.
+;; Calendar marks, journal commands and file detection have autoloads.
 (use-package! org-journal
-  :demand t
+  :defer t
   :custom
   (org-journal-prefix-key "C-c j ")
   (org-journal-dir "~/.local/src/datagrip/journal/")
@@ -366,11 +374,11 @@
               (setq-local evil-ex-commands (copy-alist evil-ex-commands))
               (evil-ex-define-cmd "w[rite]" #'+org-journal-save-entry-and-exit)
               (dolist (cmd '("wq" "x[it]"))
-                (evil-ex-define-cmd cmd #'+org-journal-save-and-quit))))
+                (evil-ex-define-cmd cmd #'+org-journal-save-and-quit)))))
 
-  ;; org-journal binds these only inside journal buffers.
-  (map! "C-c j j" #'org-journal-new-entry
-        "C-c j s" #'org-journal-search))
+;; Keep these available outside journal buffers, including before journal loads.
+(map! "C-c j j" #'org-journal-new-entry
+      "C-c j s" #'org-journal-search)
 
 ;; Target of the "j" capture template. Opens the file without displaying it
 ;; (org-capture pops its own indirect buffer) and passes PREFIX so
@@ -387,8 +395,8 @@
 (defun my/org-author-refresh ()
   "Show :AUTHOR: property after org headings (display-only overlay)."
   (interactive)
-  (remove-overlays (point-min) (point-max) 'my-org-author t)
   (org-with-wide-buffer
+   (remove-overlays (point-min) (point-max) 'my-org-author t)
    (goto-char (point-min))
    (while (re-search-forward org-heading-regexp nil t)
      (when-let ((author (org-entry-get (point) "AUTHOR")))
@@ -403,7 +411,8 @@
   (if my/org-author-mode
       (progn (my/org-author-refresh)
              (add-hook 'after-save-hook #'my/org-author-refresh nil t))
-    (remove-overlays (point-min) (point-max) 'my-org-author t)
+    (org-with-wide-buffer
+     (remove-overlays (point-min) (point-max) 'my-org-author t))
     (remove-hook 'after-save-hook #'my/org-author-refresh t)))
 
 (add-hook 'org-mode-hook
