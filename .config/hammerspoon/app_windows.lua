@@ -5,7 +5,10 @@ local HOME = os.getenv("HOME")
 local EMACS = "org.gnu.Emacs"
 local EMACSCLIENT = "/Applications/Emacs.app/Contents/MacOS/bin/emacsclient"
 local KITTY = "net.kovidgoyal.kitty"
-local KITTEN = "/Applications/kitty.app/Contents/MacOS/kitten"
+local KITTY_APP = "/Applications/kitty.app"
+local KITTEN = KITTY_APP .. "/Contents/MacOS/kitten"
+local HERDR = "/opt/homebrew/bin/herdr"
+local HERDR_TITLE = "Herdr"
 
 local function frontPID()
 	local app = hs.application.frontmostApplication()
@@ -124,6 +127,76 @@ local function kittySocket(app)
 	local tmp = os.getenv("TMPDIR") or "/tmp/"
 	local path = tmp:gsub("/+$", "") .. "/kitty-" .. app:pid()
 	if hs.fs.attributes(path, "mode") == "socket" then return "unix:" .. path end
+end
+
+local herdrBusy = false
+
+function M.focusHerdr()
+	if herdrBusy then return end
+	if not hs.fs.attributes(HERDR) then
+		hs.alert.show("Herdr TUI: brew install herdr")
+		return
+	end
+	herdrBusy = true
+	local origin = frontPID()
+	local match = "cmdline:^" .. HERDR .. "$"
+	local targets = {}
+	for _, app in ipairs(hs.application.applicationsForBundleID(KITTY)) do
+		local socket = kittySocket(app)
+		if socket then targets[#targets + 1] = { app = app, socket = socket } end
+	end
+	local function done()
+		herdrBusy = false
+	end
+	local function focusWindow(app, attempts)
+		util.queryWindows({ "--bundle-id", KITTY, "--fields", "id,pid,title" }, function(windows)
+			for _, win in ipairs(windows or {}) do
+				if win.title == HERDR_TITLE and (not app or win.pid == app:pid()) then
+					local target = app or hs.application.get(win.pid)
+					if not target or not mayFocus(target, origin) then return done() end
+					local function focused(code)
+						if code ~= 0 and mayFocus(target, origin) then target:activate() end
+						done()
+					end
+					if not util.task(util.OMNIWMCTL, { "window", "focus", win.id }, focused) then focused(1) end
+					return
+				end
+			end
+			if windows and attempts > 1 then
+				return hs.timer.doAfter(0.12, function() focusWindow(app, attempts - 1) end)
+			end
+			if app and mayFocus(app, origin) then app:activate() end
+			done()
+		end)
+	end
+	local function launched(code, err, app)
+		if code ~= 0 then
+			hs.alert.show("Herdr TUI: " .. util.errorLine(err, code))
+			return done()
+		end
+		focusWindow(app, app and 5 or 12)
+	end
+	if #targets == 0 then
+		if not util.task("/usr/bin/open", { "-n", "-a", KITTY_APP, "--args", "--title=" .. HERDR_TITLE,
+			"--directory=" .. HOME, HERDR }, function(code, _, err) launched(code, err) end) then done() end
+		return
+	end
+	local function launch(target)
+		if not util.task(KITTEN, { "@", "--to", target.socket, "launch", "--type=os-window",
+			"--focus-existing=" .. match, "--os-window-title=" .. HERDR_TITLE, "--cwd=" .. HOME, HERDR },
+			function(code, _, err) launched(code, err, target.app) end) then done() end
+	end
+	if #targets == 1 then return launch(targets[1]) end
+
+	local function focusExisting(index)
+		local target = targets[index]
+		if not target then return launch(targets[1]) end
+		if not util.task(KITTEN, { "@", "--to", target.socket, "focus-window", "--match", match }, function(code)
+			if code == 0 then return focusWindow(target.app, 5) end
+			focusExisting(index + 1)
+		end) then done() end
+	end
+	focusExisting(1)
 end
 
 local function windowIDs(app)

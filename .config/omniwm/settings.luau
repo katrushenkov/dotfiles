@@ -102,6 +102,12 @@ local settings: OmniWMSettings = {
             bundleId = "com.vivaldi.Vivaldi",
             id = "14CE7548-DBC0-4F34-8C54-8D571A67C2E8",
         },
+        {
+            assignToWorkspace = "3",
+            bundleId = "net.kovidgoyal.kitty",
+            id = "2B6D888B-B484-4344-BF7F-F1CE25BFA651",
+            titleRegex = "^Herdr$",
+        },
     },
     appTheming = {
         custom = {},

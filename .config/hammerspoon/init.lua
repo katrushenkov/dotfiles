@@ -178,6 +178,7 @@ for key, app in pairs(apps) do
 	end)
 end
 
+bindHyper("A", appWindows.focusHerdr)
 bindHyper("Return", appWindows.newKittyWindow)
 
 -- Defer reload until the Hyper callback completes.
