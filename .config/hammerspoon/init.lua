@@ -64,10 +64,16 @@ end)
 bindHyper("E", function() appWindows.focusEmacs(true) end)
 
 local vicinaeTask
-local function pickVicinae(script, onSelection)
+local function pickVicinae(script, onSelection, loginShell)
 	if vicinaeTask then return end
 	local target = pickerPaste.target(hs.window.focusedWindow())
-	vicinaeTask = util.task(bin(script), {}, function(code, out, err)
+	local path, args = bin(script), {}
+	if loginShell then
+		-- gopass uses PASSWORD_STORE_DIR from the login shell.
+		args = { "-lc", 'exec "$0"', path }
+		path = os.getenv("SHELL") or "/bin/zsh"
+	end
+	vicinaeTask = util.task(path, args, function(code, out, err)
 		vicinaeTask = nil
 		-- Vicinae can keep macOS focus after its menu closes.
 		local front = hs.application.frontmostApplication()
@@ -85,13 +91,19 @@ local function pickVicinae(script, onSelection)
 	end, true)
 end
 
+local function deliverVicinae(out, target)
+	local action, payload = out:match("^(%a+)\n(.+)$")
+	if action == "open" then
+		util.task("/usr/bin/open", { "--", payload }, function(code)
+			if code ~= 0 then hs.alert.show("Vicinae: could not open the selected URL") end
+		end)
+	elseif not action or not pickerPaste.deliver(action, payload, target.pid, target.id) then
+		hs.alert.show("Invalid Vicinae picker result")
+	end
+end
+
 bindHyper("I", function()
-	pickVicinae("snippets-mac", function(out, target)
-		local action, payload = out:match("^(%a+)\n(.+)$")
-		if not action or not pickerPaste.deliver(action, payload, target.pid, target.id) then
-			hs.alert.show("Invalid snippet picker result")
-		end
-	end)
+	pickVicinae("snippets-mac", deliverVicinae)
 end)
 
 bindHyper("Y", function()
@@ -99,7 +111,7 @@ bindHyper("Y", function()
 end)
 
 bindHyper("P", function()
-	pick(bin("gopass-fzf-mac"))
+	pickVicinae("gopass-mac", deliverVicinae, true)
 end)
 
 -- input_by_app forces US for the popup without changing the source app’s layout.
