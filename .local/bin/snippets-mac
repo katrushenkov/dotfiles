@@ -3,8 +3,7 @@
 set -u
 
 snippets="${SNIPPETS_FILE:-$HOME/.local/src/datagrip/snippets}"
-app="/Applications/Vicinae.app"
-vicinae="$app/Contents/MacOS/vicinae-cli"
+source "$HOME/.local/lib/vicinae-mac.sh" || exit 1
 
 [[ "$snippets" == /* ]] || snippets="$PWD/$snippets"
 if [[ ! -r "$snippets" ]]; then
@@ -12,13 +11,7 @@ if [[ ! -r "$snippets" ]]; then
     exit 1
 fi
 
-if ! "$vicinae" ping >/dev/null 2>&1; then
-    open -gj -a "$app" || exit 1
-    for ((attempt = 0; attempt < 50; attempt++)); do
-        "$vicinae" ping >/dev/null 2>&1 && break
-        sleep 0.1
-    done
-fi
+vicinae_start || exit 1
 
 temp_dir="$(getconf DARWIN_USER_TEMP_DIR)" || exit 1
 session="$(mktemp -d "${temp_dir%/}/vicinae-snippets.XXXXXXXX")" || exit 1
@@ -27,8 +20,8 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 printf '%s' "$snippets" > "$session/source" || exit 1
 
-"$vicinae" cmd launch @ser/local-snippets:search "$session" || exit "$?"
-while "$vicinae" state open >/dev/null 2>&1; do
+"$VICINAE_CLI" cmd launch @ser/local-snippets:search "$session" || exit "$?"
+while "$VICINAE_CLI" state open >/dev/null 2>&1; do
     sleep 0.15
 done
 

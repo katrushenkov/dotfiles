@@ -63,12 +63,12 @@ end)
 -- Focus the running Doom Emacs through OmniWM or launch its macOS config.
 bindHyper("E", function() appWindows.focusEmacs(true) end)
 
-local snippetsTask
-bindHyper("I", function()
-	if snippetsTask then return end
+local vicinaeTask
+local function pickVicinae(script, onSelection)
+	if vicinaeTask then return end
 	local target = pickerPaste.target(hs.window.focusedWindow())
-	snippetsTask = util.task(bin("snippets-mac"), {}, function(code, out, err)
-		snippetsTask = nil
+	vicinaeTask = util.task(bin(script), {}, function(code, out, err)
+		vicinaeTask = nil
 		-- Vicinae can keep macOS focus after its menu closes.
 		local front = hs.application.frontmostApplication()
 		if target.id and front and front:bundleID() == "com.vicinaehq.Vicinae" then
@@ -81,12 +81,21 @@ bindHyper("I", function()
 			end
 			return
 		end
-		if out == "" then return end
+		if onSelection and out ~= "" then onSelection(out, target) end
+	end, true)
+end
+
+bindHyper("I", function()
+	pickVicinae("snippets-mac", function(out, target)
 		local action, payload = out:match("^(%a+)\n(.+)$")
 		if not action or not pickerPaste.deliver(action, payload, target.pid, target.id) then
 			hs.alert.show("Invalid snippet picker result")
 		end
-	end, true)
+	end)
+end)
+
+bindHyper("Y", function()
+	pickVicinae("snippets-files-mac")
 end)
 
 bindHyper("P", function()
