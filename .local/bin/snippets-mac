@@ -1,0 +1,36 @@
+#!/bin/bash
+# Open the Vicinae snippets extension and return its selection to Hammerspoon.
+set -u
+
+snippets="${SNIPPETS_FILE:-$HOME/.local/src/datagrip/snippets}"
+app="/Applications/Vicinae.app"
+vicinae="$app/Contents/MacOS/vicinae-cli"
+
+[[ "$snippets" == /* ]] || snippets="$PWD/$snippets"
+if [[ ! -r "$snippets" ]]; then
+    printf 'Cannot read snippets file: %s\n' "$snippets" >&2
+    exit 1
+fi
+
+if ! "$vicinae" ping >/dev/null 2>&1; then
+    open -gj -a "$app" || exit 1
+    for ((attempt = 0; attempt < 50; attempt++)); do
+        "$vicinae" ping >/dev/null 2>&1 && break
+        sleep 0.1
+    done
+fi
+
+temp_dir="$(getconf DARWIN_USER_TEMP_DIR)" || exit 1
+session="$(mktemp -d "${temp_dir%/}/vicinae-snippets.XXXXXXXX")" || exit 1
+trap 'rm -f -- "$session/source" "$session/result" "$session/result.tmp"; rmdir -- "$session"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+printf '%s' "$snippets" > "$session/source" || exit 1
+
+"$vicinae" cmd launch @ser/local-snippets:search "$session" || exit "$?"
+while "$vicinae" state open >/dev/null 2>&1; do
+    sleep 0.15
+done
+
+[[ -f "$session/result" ]] || exit 0
+cat -- "$session/result"
