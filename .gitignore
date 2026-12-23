@@ -1,4 +1,5 @@
 .config/zsh/.zsh-personal
+.config/kitty/popup-theme.conf
 .config/shell/shortcutrc
 .config/shell/zshnameddirrc
 .config/zsh/.zcompdump

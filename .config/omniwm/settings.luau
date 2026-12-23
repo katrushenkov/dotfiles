@@ -110,7 +110,16 @@ local settings: OmniWMSettings = {
         },
     },
     appTheming = {
-        custom = {},
+        custom = {
+            {
+                enabled = true,
+                id = "40D03C92-1C8E-4AFF-AE5B-87B8C461345A",
+                name = "Kitty terminal pickers",
+                output = "~/.config/kitty/popup-theme.conf",
+                reload = "none",
+                template = "~/.config/omniwm/app-themes/kitty-popup.conf",
+            },
+        },
         ghostty = {
             enabled = false,
         },

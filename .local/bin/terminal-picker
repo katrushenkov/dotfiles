@@ -94,6 +94,10 @@ done
 
 kitty_init() {
     POPUP_CONFIG="${POPUP_CONFIG:-$HOME/.config/kitty/popup.conf}"
+    if [[ "$POPUP_CONFIG" == "$HOME/.config/kitty/popup.conf" && -r "$HOME/.config/kitty/popup-theme.conf" ]]; then
+        # Inherit the panel's text and background, and use its ANSI palette for fzf.
+        export FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS --color=fg:-1,bg:-1,fg+:-1,bg+:0,hl:4,hl+:4,prompt:4,pointer:4,marker:2,spinner:4,info:8"
+    fi
     POPUP_WIDTH_RATIO="${POPUP_WIDTH_RATIO:-0.65}"
     POPUP_HEIGHT_RATIO="${POPUP_HEIGHT_RATIO:-0.6}"
     # All panels open in one kitty process, found through this group's socket.
