@@ -108,6 +108,12 @@ local settings: OmniWMSettings = {
             id = "2B6D888B-B484-4344-BF7F-F1CE25BFA651",
             titleRegex = "^Herdr$",
         },
+        {
+            assignToWorkspace = "4",
+            assignToWorkspaceForAllWindows = true,
+            bundleId = "ru.keepcoder.Telegram",
+            id = "88F4B783-E787-4EFE-9921-D378B8AA85A3",
+        },
     },
     appTheming = {
         custom = {
