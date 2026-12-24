@@ -36,7 +36,23 @@
   :custom (org-contacts-files '("~/.local/src/datagrip/contacts.org"))
   :config
   ;; "@Name" completion checks `major-mode' literally; journal isn't listed.
-  (add-to-list 'org-contacts-completion-enabled-mode-list 'org-journal-mode))
+  (add-to-list 'org-contacts-completion-enabled-mode-list 'org-journal-mode)
+
+  (defun +org-contacts-invalidate-anniversaries-h ()
+    "Invalidate cached anniversaries when a contacts file changes."
+    (when (and buffer-file-name
+               (seq-some (lambda (file)
+                           (file-equal-p buffer-file-name (expand-file-name file)))
+                         org-contacts-files))
+      (setq org-contacts-last-update nil)
+      (when (boundp 'org--diary-sexp-entry-cache)
+        (maphash (lambda (key _value)
+                   (when (string-match-p "\\`(org-contacts-anniversaries\\_>" (car key))
+                     (remhash key org--diary-sexp-entry-cache)))
+                 org--diary-sexp-entry-cache))))
+
+  (add-hook 'after-save-hook #'+org-contacts-invalidate-anniversaries-h)
+  (add-hook 'after-revert-hook #'+org-contacts-invalidate-anniversaries-h))
 
 ;; Scanned non-recursively (top-level *.org only); journal files have no
 ;; .org extension, so the journal dir would add nothing.
