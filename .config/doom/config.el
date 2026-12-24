@@ -645,6 +645,8 @@
 
 ;; Discoverable mirror of org-journal's raw calendar keys.
 (after! calendar
+  (calendar-set-date-style 'european)
+
   (map! :map calendar-mode-map
         :localleader
         (:prefix ("j" . "journal")
