@@ -138,6 +138,7 @@ return {
                 action = function(_, item)
                   if not item then return end
 
+                  local uri_from_fname = vim.uri and vim.uri.from_fname or vim.uri_from_fname
                   local vals = {
                     ["BASENAME"] = vim.fn.fnamemodify(item.file, ":t:r"),
                     ["EXTENSION"] = vim.fn.fnamemodify(item.file, ":t:e"),
@@ -145,7 +146,7 @@ return {
                     ["PATH"] = item.file,
                     ["PATH (CWD)"] = vim.fn.fnamemodify(item.file, ":."),
                     ["PATH (HOME)"] = vim.fn.fnamemodify(item.file, ":~"),
-                    ["URI"] = vim.uri_from_fname(item.file),
+                    ["URI"] = uri_from_fname(item.file),
                   }
 
                   local options = vim.tbl_filter(function(val) return vals[val] ~= "" end, vim.tbl_keys(vals))
