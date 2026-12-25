@@ -235,14 +235,16 @@
                       (org-agenda-skip-scheduled-if-done t)
                       (org-agenda-skip-deadline-if-done t)))
           (todo "TODO|PROJ|STRT"
-                ((org-agenda-overriding-header "Unscheduled active tasks")
+                ((org-agenda-overriding-header "Active tasks without SCHEDULED")
                  (org-agenda-todo-ignore-scheduled 'all)))))
         ("h" "personal tasks" tags-todo "personal")
         ("w" "work tasks" tags-todo "work")
         ("r" "Review: week ahead + stuck items"
          ((agenda "" ((org-agenda-span 7)))
-          (todo "WAIT" ((org-agenda-overriding-header "Waiting on")))
-          (todo "PROJ" ((org-agenda-overriding-header "Projects")))))))
+          (todo "WAIT" ((org-agenda-overriding-header "Waiting on")
+                        (org-super-agenda-groups nil)))
+          (todo "PROJ" ((org-agenda-overriding-header "Projects")
+                        (org-super-agenda-groups nil)))))))
 
 ;; Desktop notification at the exact time of any timed SCHEDULED/DEADLINE.
 (defvar +org-appt-timer nil)
@@ -297,8 +299,8 @@
   :config
   (setq org-super-agenda-groups
         '((:name "Overdue" :deadline past :scheduled past)
-          (:name "Today" :time-grid t :deadline today :scheduled today)
           (:name "High priority" :priority "A")
+          (:name "Today" :time-grid t :deadline today :scheduled today)
           (:name "Waiting" :todo "WAIT")
           (:name "Projects" :todo "PROJ")
           (:name "work" :tag "work")
