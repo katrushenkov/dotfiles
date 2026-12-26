@@ -1,5 +1,6 @@
 return {
     "folke/flash.nvim",
+    version = false, -- Neovim 0.13 support was added after v2.1.0
     config = function()
       require("flash").setup {
         label = {
