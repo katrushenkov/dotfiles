@@ -220,7 +220,13 @@
       org-agenda-include-diary t
       diary-show-holidays-flag nil)
 
-(setq org-agenda-use-time-grid nil)
+(defun +org-agenda-format-date (date)
+  "Format the agenda DATE without the ISO week suffix."
+  (replace-regexp-in-string " W[0-9][0-9]\\'" ""
+                            (org-agenda-format-date-aligned date)))
+
+(setq org-agenda-use-time-grid nil
+      org-agenda-format-date #'+org-agenda-format-date)
 
 (defun +org-agenda-start-today-h ()
   (setq-default org-agenda-start-day nil))
@@ -232,6 +238,7 @@
 (setq org-agenda-custom-commands
       '(("d" "Day: agenda + active tasks"
          ((agenda "" ((org-agenda-span 1)
+                      (org-agenda-overriding-header "Day-agenda:")
                       (org-agenda-skip-scheduled-if-done t)
                       (org-agenda-skip-deadline-if-done t)))
           (todo "TODO|PROJ|STRT"
