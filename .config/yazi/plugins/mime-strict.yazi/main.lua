@@ -12,7 +12,7 @@ local EXT = {
 	bmp = "image/bmp", svg = "image/svg+xml", avif = "image/avif", heic = "image/heic", jxl = "image/jxl", tif = "image/tiff", tiff = "image/tiff",
 	-- docs / text
 	pdf = "application/pdf", txt = "text/plain", md = "text/markdown", log = "text/plain", srt = "text/plain",
-	json = "application/json", nfo = "text/plain", csv = "text/csv", html = "text/html", xml = "text/xml",
+	json = "application/json", nfo = "text/plain", org = "text/plain", csv = "text/csv", html = "text/html", xml = "text/xml",
 	-- archives
 	zip = "application/zip", rar = "application/rar", ["7z"] = "application/7z-compressed", tar = "application/tar",
 	gz = "application/gzip", xz = "application/xz", zst = "application/zstd", bz2 = "application/bzip2",
