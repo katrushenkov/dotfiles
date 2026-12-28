@@ -3,6 +3,13 @@ if vim.fn.has("linux") == 1 then
 end
 -- Options are automatically loaded before lazy.nvim startup
 -- Default options that are always set: https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/options.lua
+vim.filetype.add({
+  filename = {
+    [".yamllint"] = "yaml",
+    [".yamlfmt"] = "yaml",
+  },
+})
+
 vim.opt.relativenumber = false
 vim.opt.spell = false
 vim.opt.spelllang = {}

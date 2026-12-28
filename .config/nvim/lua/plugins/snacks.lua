@@ -170,9 +170,8 @@ return {
               search_in_directory = {
                 action = function(_, item)
                   if not item then return end
-                  local dir = vim.fn.fnamemodify(item.file, ":p:h")
                   Snacks.picker.grep {
-                    cwd = dir,
+                    cwd = Snacks.picker.util.dir(item),
                     cmd = "rg",
                     args = {
                       "-i",
