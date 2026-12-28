@@ -24,7 +24,12 @@ dofile(os.getenv("HOME") .. "/.config/yazi/bunny.lua")
 -- `file` is used only for names the database doesn't know.
 -- (The fetcher itself is registered in yazi.toml: upstream's `require("mime-ext"):setup()`
 -- silently does nothing on yazi 26.9.1.)
-require("mime-ext.local"):setup({ fallback_file1 = true })
+require("mime-ext.local"):setup({
+	with_exts = {
+		org = "text/plain",
+	},
+	fallback_file1 = true,
+})
 
 -- Hide the preview pane on startup and stop previewers from running while it is hidden;
 -- toggle with <Space>p (lazy-preview plugin, wraps toggle-pane)
