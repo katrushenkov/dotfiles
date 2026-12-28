@@ -48,6 +48,9 @@ export PYTHON_HISTORY="${XDG_DATA_HOME:-$HOME/.local/share}/python/history"
 export KITTY_LISTEN_ON=unix:/tmp/mykitty
 export RIPGREP_CONFIG_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/ripgreprc"
 
-[ ! -f "${XDG_CONFIG_HOME:-$HOME/.config}/shell/shortcutrc" ] && setsid -f $HOME/.local/bin/shortcuts >/dev/null 2>&1
+# Generate bookmarks before .zshrc reads them, including on macOS without setsid.
+if [ ! -f "$XDG_CONFIG_HOME/shell/shortcutrc" ] || [ ! -f "$XDG_CONFIG_HOME/yazi/bunny.lua" ]; then
+    "$HOME/.local/bin/shortcuts"
+fi
 
 [ -f "$HOME/.local/src/datagrip/private/configs/.profile-personal" ] && source "$HOME/.local/src/datagrip/private/configs/.profile-personal"

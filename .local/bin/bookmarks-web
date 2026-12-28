@@ -17,6 +17,20 @@ pick_and_open() {
 	[ -n "$url" ] && "$browser" "$url"
 }
 
+bookmark_tags() {
+    BOOKMARK_TAG="${1:-}" awk -F '[[:blank:]]*[|][[:blank:]]*' '
+        /^[[:space:]]*($|#)/ { next }
+        {
+            tags = $3
+            while (match(tags, /#[[:alnum:]_]+/)) {
+                tag = substr(tags, RSTART, RLENGTH)
+                if (ENVIRON["BOOKMARK_TAG"] == "") print tag
+                else if (tag == ENVIRON["BOOKMARK_TAG"]) { print $0; next }
+                tags = substr(tags, RSTART + RLENGTH)
+            }
+        }' "$main_file"
+}
+
 add_bookmark() {
 	local url="$1" name="$2" tags
 
@@ -48,8 +62,8 @@ case $1 in
 		pick_and_open "Bookmark" < "$main_file"
 		;;
 	-st|--search-tag)
-		tag=$(grep -oh '#\w\+' "$main_file" | sort -u | sed 's/^#//' | menu "select tag")
-		[ -n "$tag" ] && grep "#$tag\b" "$main_file" | pick_and_open "tag: $tag"
+		tag=$(bookmark_tags | sort -u | menu "select tag")
+		[ -n "$tag" ] && bookmark_tags "$tag" | pick_and_open "tag: $tag"
 		;;
 	*)
 		cat << USAGE

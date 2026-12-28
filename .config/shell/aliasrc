@@ -7,8 +7,14 @@ case $OSTYPE in linux*) _os=Linux ;; darwin*) _os=Darwin ;; esac
 alias vim="nvim" vimdiff="nvim -d" vi="nvim" v="nvim"
 
 se() {
-  choice="$(find -L ~/.local/bin/ -mindepth 1 -type f -printf '%P\n' | sort | fzf)" || return
-  ${=EDITOR} "$HOME/.local/bin/$choice"
+  local dir="$HOME/.local/bin" choice
+  local -a files
+
+  files=("$dir"/*(N-.))
+  (( ${#files} )) || return 0
+
+  choice=$(print -rl -- "${files[@]:t}" | fzf --no-multi) || return
+  "${EDITOR:-vi}" "$dir/$choice"
 }
 
 rand() {

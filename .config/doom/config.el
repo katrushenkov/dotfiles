@@ -36,7 +36,23 @@
   :custom (org-contacts-files '("~/.local/src/datagrip/contacts.org"))
   :config
   ;; "@Name" completion checks `major-mode' literally; journal isn't listed.
-  (add-to-list 'org-contacts-completion-enabled-mode-list 'org-journal-mode))
+  (add-to-list 'org-contacts-completion-enabled-mode-list 'org-journal-mode)
+
+  (defun +org-contacts-invalidate-anniversaries-h ()
+    "Invalidate cached anniversaries when a contacts file changes."
+    (when (and buffer-file-name
+               (seq-some (lambda (file)
+                           (file-equal-p buffer-file-name (expand-file-name file)))
+                         org-contacts-files))
+      (setq org-contacts-last-update nil)
+      (when (boundp 'org--diary-sexp-entry-cache)
+        (maphash (lambda (key _value)
+                   (when (string-match-p "\\`(org-contacts-anniversaries\\_>" (car key))
+                     (remhash key org--diary-sexp-entry-cache)))
+                 org--diary-sexp-entry-cache))))
+
+  (add-hook 'after-save-hook #'+org-contacts-invalidate-anniversaries-h)
+  (add-hook 'after-revert-hook #'+org-contacts-invalidate-anniversaries-h))
 
 ;; Scanned non-recursively (top-level *.org only); journal files have no
 ;; .org extension, so the journal dir would add nothing.
@@ -51,19 +67,29 @@
       org-outline-path-complete-in-steps nil
       org-refile-allow-creating-parent-nodes 'confirm)
 
-;; org-refile leaves both source and target buffers modified; save the
-;; buffers it dirtied (buffers already modified beforehand are left alone).
+;; Save the destination before removing the subtree from the source on disk.
+;; If either buffer had unsaved edits, leave the move pending in both.
 (defadvice! +org-refile-save-a (fn &rest args)
   :around #'org-refile
-  (let ((before (make-hash-table :test 'eq)))
-    (dolist (b (buffer-list))
-      (when (buffer-modified-p b) (puthash b t before)))
-    (apply fn args)
-    (dolist (b (buffer-list))
-      (when (and (buffer-modified-p b)
-                 (not (gethash b before))
-                 (buffer-file-name b))
-        (with-current-buffer b (save-buffer))))))
+  (let ((source (or (buffer-base-buffer) (current-buffer)))
+        (modified-before (seq-filter #'buffer-modified-p (buffer-list)))
+        target)
+    (let ((org-after-refile-insert-hook
+           (cons (lambda ()
+                   (setq target (or (buffer-base-buffer) (current-buffer))))
+                 org-after-refile-insert-hook)))
+      (prog1 (apply fn args)
+        (when (buffer-live-p target)
+          (if (or (memq source modified-before) (memq target modified-before))
+              (message "Refiled in memory. Save the destination before the source.")
+            (with-current-buffer target
+              (when (and buffer-file-name (buffer-modified-p))
+                (save-buffer)))
+            (when (and (not (buffer-modified-p target))
+                       (buffer-live-p source))
+              (with-current-buffer source
+                (when (and buffer-file-name (buffer-modified-p))
+                  (save-buffer))))))))))
 
 ;; One date-tree archive; .archive/ is outside the non-recursive agenda scan.
 (setq org-archive-location (concat org-directory ".archive/archive.org::datetree/"))
@@ -106,7 +132,7 @@
              ("r" "Reminder" entry
               (file "reminders.org")
               "* TODO %^{Напоминание}\nSCHEDULED: %^T"
-              :immediate-finish t)
+              :immediate-finish t :after-finalize +org-refresh-appt-after-capture-h)
              ("n" "Personal notes" entry
               (file+headline +org-capture-notes-file "Inbox")
               "* %?\n%i" :prepend t)
@@ -151,7 +177,9 @@
 
 ;; Plain-text timestamps: org-modern's 0.8-height badge misaligns tables.
 (after! org-modern
-  (setq org-modern-timestamp nil))
+  (setq org-modern-timestamp nil)
+  (when (eq system-type 'darwin)
+    (setq org-modern-star '("●" "○" "✸" "✿" "◆" "▶"))))
 
 ;; Timestamps without the weekday: <2026-11-05>, <2026-11-05 14:00>.
 (after! org
@@ -189,25 +217,48 @@
 ;; Keep generated anniversaries in a separate diary file.  `contacts.org'
 ;; remains a normal contact database and is never used as `diary-file'.
 (setq diary-file (expand-file-name "anniversaries" org-directory)
-      org-agenda-include-diary t)
+      org-agenda-include-diary t
+      diary-show-holidays-flag nil)
+
+(defun +org-agenda-format-date (date)
+  "Format the agenda DATE without the ISO week suffix."
+  (replace-regexp-in-string " W[0-9][0-9]\\'" ""
+                            (org-agenda-format-date-aligned date)))
+
+(setq org-agenda-use-time-grid nil
+      org-agenda-format-date #'+org-agenda-format-date)
+
+(defun +org-agenda-start-today-h ()
+  (setq-default org-agenda-start-day nil))
+
+;; Apply after Doom sets its agenda defaults, including when Org loads lazily.
+(add-hook 'org-load-hook #'+org-agenda-start-today-h 90)
+(+org-agenda-start-today-h)
 
 (setq org-agenda-custom-commands
       '(("d" "Day: agenda + active tasks"
-         ((agenda "" ((org-agenda-span 1)))
+         ((agenda "" ((org-agenda-span 1)
+                      (org-agenda-overriding-header "Day-agenda:")
+                      (org-agenda-skip-scheduled-if-done t)
+                      (org-agenda-skip-deadline-if-done t)))
           (todo "TODO|PROJ|STRT"
-                ((org-agenda-overriding-header "Active tasks")))))
+                ((org-agenda-overriding-header "Active tasks without SCHEDULED")
+                 (org-agenda-todo-ignore-scheduled 'all)))))
         ("h" "personal tasks" tags-todo "personal")
         ("w" "work tasks" tags-todo "work")
         ("r" "Review: week ahead + stuck items"
          ((agenda "" ((org-agenda-span 7)))
-          (todo "WAIT" ((org-agenda-overriding-header "Waiting on")))
-          (todo "PROJ" ((org-agenda-overriding-header "Projects")))))))
+          (todo "WAIT" ((org-agenda-overriding-header "Waiting on")
+                        (org-super-agenda-groups nil)))
+          (todo "PROJ" ((org-agenda-overriding-header "Projects")
+                        (org-super-agenda-groups nil)))))))
 
 ;; Desktop notification at the exact time of any timed SCHEDULED/DEADLINE.
 (defvar +org-appt-timer nil)
 (defvar +org-appt-save-timer nil)
+;; Start the reminder timer even before the first Org or journal buffer.
 (use-package! appt
-  :after org
+  :demand t
   :config
   (setq appt-message-warning-time 0
         appt-display-interval 1
@@ -224,6 +275,9 @@
         appt-delete-window-function #'ignore)
   (appt-activate 1)
   (defun +org-refresh-appt ()
+    (when (timerp +org-appt-save-timer)
+      (cancel-timer +org-appt-save-timer)
+      (setq +org-appt-save-timer nil))
     ;; Keep "No event to add" / "Added N events" out of the echo area
     ;; (they still land in *Messages*).
     (let ((inhibit-message t))
@@ -232,7 +286,11 @@
   ;; First tick runs right away, so no separate initial refresh.
   (when (timerp +org-appt-timer) (cancel-timer +org-appt-timer))
   (setq +org-appt-timer (run-at-time nil (* 10 60) #'+org-refresh-appt))
-  (add-hook 'org-capture-after-finalize-hook #'+org-refresh-appt)
+  ;; Clear the old global hook when this config is reloaded.
+  (remove-hook 'org-capture-after-finalize-hook #'+org-refresh-appt)
+  (defun +org-refresh-appt-after-capture-h ()
+    (unless org-note-abort
+      (+org-refresh-appt)))
   ;; Refresh after saving any agenda file, deferred to idle so :w stays instant.
   (add-hook 'after-save-hook
             (defun +org-refresh-appt-on-save-h ()
@@ -248,8 +306,8 @@
   :config
   (setq org-super-agenda-groups
         '((:name "Overdue" :deadline past :scheduled past)
-          (:name "Today" :time-grid t :deadline today :scheduled today)
           (:name "High priority" :priority "A")
+          (:name "Today" :time-grid t :deadline today :scheduled today)
           (:name "Waiting" :todo "WAIT")
           (:name "Projects" :todo "PROJ")
           (:name "work" :tag "work")
@@ -297,9 +355,9 @@
 
 ;;; Journal
 
-;; :demand so the calendar has entry marks and org-journal's keys from the start.
+;; Calendar marks, journal commands and file detection have autoloads.
 (use-package! org-journal
-  :demand t
+  :defer t
   :custom
   (org-journal-prefix-key "C-c j ")
   (org-journal-dir "~/.local/src/datagrip/journal/")
@@ -325,19 +383,25 @@
               (when (bound-and-true-p evil-mode)
                 (evil-insert-state))))
 
+  (defun +org-journal-close-buffer ()
+    "Close the journal buffer, deleting its window if another is available."
+    (if (one-window-p t)
+        (kill-buffer (current-buffer))
+      (kill-buffer-and-window)))
+
   (defun +org-journal-save-entry-and-exit ()
-    "Save; if the buffer holds a fresh entry, also kill the window."
+    "Save and close the buffer if it holds a fresh entry."
     (interactive)
     (save-buffer)
     (when +org-journal-close-on-save
-      (kill-buffer-and-window)))
+      (+org-journal-close-buffer)))
   (define-key org-journal-mode-map (kbd "C-x C-s") #'+org-journal-save-entry-and-exit)
 
   (defun +org-journal-save-and-quit ()
-    "Save the buffer and kill the window, unconditionally."
+    "Save and close the journal buffer."
     (interactive)
     (save-buffer)
-    (kill-buffer-and-window))
+    (+org-journal-close-buffer))
 
   ;; Buffer-local `:w' = save (+close if fresh entry); `:wq'/`:x' = always close.
   (add-hook 'org-journal-mode-hook
@@ -345,11 +409,11 @@
               (setq-local evil-ex-commands (copy-alist evil-ex-commands))
               (evil-ex-define-cmd "w[rite]" #'+org-journal-save-entry-and-exit)
               (dolist (cmd '("wq" "x[it]"))
-                (evil-ex-define-cmd cmd #'+org-journal-save-and-quit))))
+                (evil-ex-define-cmd cmd #'+org-journal-save-and-quit)))))
 
-  ;; org-journal binds these only inside journal buffers.
-  (map! "C-c j j" #'org-journal-new-entry
-        "C-c j s" #'org-journal-search))
+;; Keep these available outside journal buffers, including before journal loads.
+(map! "C-c j j" #'org-journal-new-entry
+      "C-c j s" #'org-journal-search)
 
 ;; Target of the "j" capture template. Opens the file without displaying it
 ;; (org-capture pops its own indirect buffer) and passes PREFIX so
@@ -366,8 +430,8 @@
 (defun my/org-author-refresh ()
   "Show :AUTHOR: property after org headings (display-only overlay)."
   (interactive)
-  (remove-overlays (point-min) (point-max) 'my-org-author t)
   (org-with-wide-buffer
+   (remove-overlays (point-min) (point-max) 'my-org-author t)
    (goto-char (point-min))
    (while (re-search-forward org-heading-regexp nil t)
      (when-let ((author (org-entry-get (point) "AUTHOR")))
@@ -382,7 +446,8 @@
   (if my/org-author-mode
       (progn (my/org-author-refresh)
              (add-hook 'after-save-hook #'my/org-author-refresh nil t))
-    (remove-overlays (point-min) (point-max) 'my-org-author t)
+    (org-with-wide-buffer
+     (remove-overlays (point-min) (point-max) 'my-org-author t))
     (remove-hook 'after-save-hook #'my/org-author-refresh t)))
 
 (add-hook 'org-mode-hook
@@ -605,6 +670,8 @@
 
 ;; Discoverable mirror of org-journal's raw calendar keys.
 (after! calendar
+  (calendar-set-date-style 'european)
+
   (map! :map calendar-mode-map
         :localleader
         (:prefix ("j" . "journal")

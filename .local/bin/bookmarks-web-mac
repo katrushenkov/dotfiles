@@ -14,7 +14,7 @@
 set -uo pipefail
 
 bookmarks="${BOOKMARKS_FILE:-$HOME/.local/src/datagrip/bookmarks-web.txt}"
-browser="${BOOKMARKS_BROWSER:-Vivaldi}"
+browser="${BOOKMARKS_BROWSER-Vivaldi}"
 
 die() { printf '%s: %s\n' "${0##*/}" "$1" >&2; exit 1; }
 
@@ -28,18 +28,28 @@ Options:
 
 Environment:
   BOOKMARKS_FILE     Bookmark file (default: ~/.local/src/datagrip/bookmarks-web.txt)
-  BOOKMARKS_BROWSER  Browser app name, or unset to use the system default
+  BOOKMARKS_BROWSER  Browser app name (default: Vivaldi). Empty uses the system default
 EOF
 }
 
-# Lay the fields out in columns, skipping blanks and the "# section" header
-# lines. The url stays field 1 and never contains spaces, so it survives the
-# round trip through fzf. Note the doubled backslash: awk expands escapes in
-# -F before compiling it as a regex.
-columns() {
-    awk -F' *\\| *' '/[^[:space:]]/ && !/^[[:space:]]*#/ {
-        printf "%-52s %-30s %s\n", $1, $2, $3
-    }' "$@"
+# Match tags only in the third field. Section headers and URL fragments are
+# excluded from both the tag list and the filtered bookmark list.
+bookmark_rows() {
+    BOOKMARK_TAG="${2:-}" awk -F '[[:blank:]]*[|][[:blank:]]*' -v mode="$1" '
+        /^[[:space:]]*($|#)/ { next }
+        {
+            tags = $3
+            matched = 0
+            while (match(tags, /#[[:alnum:]_]+/)) {
+                tag = substr(tags, RSTART, RLENGTH)
+                if (mode == "tags") print tag
+                if (tag == ENVIRON["BOOKMARK_TAG"]) matched = 1
+                tags = substr(tags, RSTART + RLENGTH)
+            }
+            if (mode == "tags" || (ENVIRON["BOOKMARK_TAG"] != "" && !matched)) next
+            sub(/^[[:blank:]]+/, "", $1)
+            printf "%-52s %-30s %s\n", $1, $2, $3
+        }' "$bookmarks"
 }
 
 pick() { fzf --no-sort --prompt="$1> "; }
@@ -60,34 +70,34 @@ browser_window() {
 open_url() {
     local app="/Applications/$browser.app"
     if [[ -n "$browser" && -d "$app" ]]; then
-        open -a "$browser" "$1" >/dev/null
+        open -a "$app" -- "$1" >/dev/null || die "cannot open bookmark in $browser"
         printf '#!focus %s\n' "$(browser_window "$app")"
     else
-        open "$1" >/dev/null
+        open -- "$1" >/dev/null || die "cannot open bookmark"
         printf '#!focus\n'
     fi
 }
 
-[[ -r "$bookmarks" ]] || die "bookmark file not readable: $bookmarks"
-
 case "${1:-}" in
-    -s|--search)
-        selection="$(columns "$bookmarks" | pick Bookmark)" || exit 0
-        ;;
+    -h|--help|'') usage; exit 0 ;;
+    -s|--search|-st|--search-tag) ;;
+    *) die "unknown option: $1" ;;
+esac
+
+[[ -r "$bookmarks" ]] || die "bookmark file not readable: $bookmarks"
+tag=""
+case "$1" in
     -st|--search-tag)
-        tag="$(grep -oh '#[[:alnum:]_]\+' "$bookmarks" | sort -u | pick tag)" || exit 0
+        tags="$(bookmark_rows tags | sort -u)" || exit "$?"
+        [[ -n "$tags" ]] || exit 0
+        tag="$(pick tag <<<"$tags")" || exit "$?"
         [[ -n "$tag" ]] || exit 0
-        # Whole tag only, so #ksm does not also match #ksm2
-        selection="$(grep -E -- "${tag}([^[:alnum:]_]|\$)" "$bookmarks" | columns - | pick "$tag")" || exit 0
-        ;;
-    -h|--help|'')
-        usage; exit 0
-        ;;
-    *)
-        die "unknown option: $1"
         ;;
 esac
 
+rows="$(bookmark_rows rows "$tag")" || exit "$?"
+[[ -n "$rows" ]] || exit 0
+selection="$(pick "${tag:-Bookmark}" <<<"$rows")" || exit "$?"
 url="${selection%%[[:space:]]*}"
 [[ -n "$url" ]] || exit 0
 open_url "$url"

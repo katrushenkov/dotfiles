@@ -1,0 +1,34 @@
+#!/bin/bash
+# Pick a file in Vicinae and copy its contents to the macOS clipboard.
+set -o pipefail
+
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+base_dir="${1:-$HOME/.local/src/datagrip}"
+source "$HOME/.local/lib/vicinae-mac.sh" || exit 1
+
+pick_file() {
+    local path index
+    local -a paths=() labels=()
+    while IFS= read -r -d '' path; do
+        paths+=("$path")
+        # dmenu uses one line per entry. Keep the actual names in a separate array.
+        path="${path#./}"
+        path="${path//$'\n'/\\n}"
+        labels+=("${path//$'\r'/\\r}")
+    done
+    (( ${#paths[@]} )) || return 0
+
+    vicinae_start || return 1
+    index="$(printf '%s\n' "${labels[@]}" | "$VICINAE_CLI" dmenu \
+        --format index --no-quick-look --placeholder 'Search files · ↵ Copy contents')" || return "$?"
+    [[ -z "$index" ]] && return 0
+    if [[ ! "$index" =~ ^(0|[1-9][0-9]*)$ ]] || (( index >= ${#paths[@]} )); then
+        printf 'Vicinae returned an invalid file index\n' >&2
+        return 2
+    fi
+
+    # Hammerspoon can launch us with the C locale, which misdecodes UTF-8.
+    LC_ALL=en_US.UTF-8 pbcopy < "$base_dir/${paths[index]}"
+}
+
+fd --base-directory "$base_dir" --type f --follow --color never --print0 | pick_file

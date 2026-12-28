@@ -1,22 +1,14 @@
--- Hyper-режим на CapsLock без Hyperkey.app: CapsLock → F18 (hidutil),
--- пока F18 зажат — активен hs.hotkey.modal. Одиночный короткий тап = Escape.
---
--- Синтетических ⌃⌥⇧⌘ нет вовсе, поэтому ничего не «залипает» и хоткеи могут
--- сразу слать ⌘Space и т.п. Цена: Hyper видит только Hammerspoon.
---
--- Требование: System Settings → Keyboard → Keyboard Shortcuts → Modifier Keys →
--- Caps Lock Key = "Caps Lock". Этот слой (HIDKeyboardModifierMappingPairs)
--- применяется раньше UserKeyMapping, и "No Action" глушит клавишу до hidutil.
--- Через hidutil его не переписать.
+-- hidutil maps Caps Lock to F18. Hold for the Hyper modal or tap for Escape.
+-- Hyper works inside Hammerspoon and leaves ordinary modifiers free for synthetic shortcuts.
+-- Keep Caps Lock Key set to Caps Lock in System Settings. No Action takes precedence over hidutil.
 
 local util = require("util")
 
 local M = {}
 
-local TAP_TIMEOUT = 0.3 -- дольше удерживали без нажатий — Escape не шлём
+local TAP_TIMEOUT = 0.3 -- Longer holds never send Escape.
 
--- Записывается per-service (--matching): глобальный --set проигрывает
--- per-device настройкам. Fn → Ctrl дублирует System Settings, чтобы не потерять.
+-- Apply per HID service. Preserve the Fn-to-Ctrl mapping from System Settings.
 local MATCHING = '{"PrimaryUsagePage":1,"PrimaryUsage":6}'
 local MAPPING = '{"UserKeyMapping":['
 	.. '{"HIDKeyboardModifierMappingSrc":0x700000039,"HIDKeyboardModifierMappingDst":0x70000006D},' -- CapsLock → F18
@@ -27,20 +19,22 @@ local MAPPING = '{"UserKeyMapping":['
 local modal = hs.hotkey.modal.new()
 local used, pressedAt = false, 0
 
--- hs.task держим в M: объект без ссылки может собрать GC до завершения.
+local log = hs.logger.new("hyper", "warning")
+
+-- Skip concurrent runs of a named HID task.
 local function runTask(name, path, args, onDone)
-	if M[name] and M[name]:isRunning() then return end
-	M[name] = hs.task.new(path, onDone, args)
-	M[name]:start()
+	if M[name] then return false end
+	M[name] = util.task(path, args, function(code, out, err)
+		M[name] = nil
+		onDone(code, out, err)
+	end, true)
+	return M[name] ~= nil
 end
 
--- CapsLock → "No Action" в System Settings на какой-либо клавиатуре
--- (пара Src 0x700000039 → Dst 0x700000000; порядок полей в ioreg бывает любой).
--- ioreg только по драйверам клавиатур и асинхронно: полный `ioreg -l` тормозил reload.
+-- Check each keyboard for Caps Lock mapped to No Action. Query HID drivers asynchronously.
 local CAPS, NO_ACTION = "30064771129", "30064771072"
 local function checkSettings()
-	-- grep внутри: вывод ioreg ~90 КБ, больше буфера pipe, и hs.task без
-	-- streaming-колбэка на нём зависает навсегда.
+	-- Filter ioreg before returning its output to hs.task.
 	runTask("checkTask", "/bin/sh", { "-c", "/usr/sbin/ioreg -r -c AppleHIDKeyboardEventDriverV2 -l -w0"
 		.. " | /usr/bin/grep -o 'HIDKeyboardModifierMappingPairs\"=([^)]*)'" },
 		function(_, out)
@@ -53,32 +47,41 @@ local function checkSettings()
 		end)
 end
 
+local applyAgain = false
 local function applyMapping()
-	runTask("applyTask", "/usr/bin/hidutil", { "property", "--matching", MATCHING, "--set", MAPPING }, checkSettings)
+	if M.applyTask then
+		applyAgain = true
+		return
+	end
+	runTask("applyTask", "/usr/bin/hidutil", { "property", "--matching", MATCHING, "--set", MAPPING },
+		function(code, _, err)
+			if code == 0 then checkSettings() else log.w("hidutil property: " .. util.errorLine(err, code)) end
+			if applyAgain then
+				applyAgain = false
+				applyMapping()
+			end
+		end)
 end
 
--- Любое нажатие во время удержания CapsLock — это не одиночный тап.
+-- Another key makes this a chord rather than an Escape tap.
 local keyTap = hs.eventtap.new({ hs.eventtap.event.types.keyDown }, function()
 	used = true
 end)
 
 M.f18 = hs.hotkey.bind({}, "f18", function()
-	used, pressedAt = false, hs.timer.secondsSinceEpoch()
+	used, pressedAt = false, hs.timer.absoluteTime()
 	keyTap:start()
 	modal:enter()
 end, function()
 	modal:exit()
 	keyTap:stop()
-	if not used and hs.timer.secondsSinceEpoch() - pressedAt < TAP_TIMEOUT then
+	if not used and hs.timer.absoluteTime() - pressedAt < TAP_TIMEOUT * 1e9 then
 		hs.eventtap.keyStroke({}, "escape", 0)
 	end
 end)
 
--- Привязать клавишу к Hyper-режиму: M.bind(key, fn [, rep]) или
--- M.bind(mods, key, fn [, rep]), например M.bind({ "shift" }, "S", fn) —
--- Hyper+Shift+S. rep = true: при удержании fn повторяется с системной
--- частотой автоповтора. used ставим и здесь: eventtap может не увидеть
--- keyDown, который уже съел зарегистрированный хоткей.
+-- M.bind([mods,] key, fn [, repeat]) binds keys within the modal.
+-- Mark the chord used here too because a registered hotkey can consume keyDown.
 function M.bind(mods, key, fn, rep)
 	if type(mods) ~= "table" then
 		mods, key, fn, rep = {}, mods, key, fn
@@ -87,43 +90,59 @@ function M.bind(mods, key, fn, rep)
 		used = true
 		fn()
 	end
-	modal:bind(mods, util.key(key), pressed, nil, rep and pressed or nil)
+	local repeated
+	if rep then
+		repeated = function()
+			used = true
+			if type(rep) == "function" then rep() else fn() end
+		end
+	end
+	modal:bind(mods, util.key(key), pressed, nil, repeated)
 end
 
 M.reapply = applyMapping
 
--- hidutil-маппинг сбрасывается после сна.
+-- Restore the hidutil mapping after wake.
 M.wakeWatcher = hs.caffeinate.watcher.new(function(event)
 	if event == hs.caffeinate.watcher.systemDidWake then
+		modal:exit()
+		keyTap:stop()
+		used = true
 		applyMapping()
 	end
 end):start()
 
--- Новая клавиатура (USB или Bluetooth — hs.usb.watcher BT не видит) приходит
--- новым HID-сервисом без маппинга. Опрашиваем список сервисов клавиатур
--- (hidutil list, ~10 мс) и переприменяем, когда появился незнакомый RegistryID.
-local knownServices = nil
-local function pollKeyboards()
-	runTask("listTask", "/usr/bin/hidutil", { "list", "--matching", MATCHING }, function(_, out)
-		local services = (out or ""):match("Services:(.-)Devices:") or ""
-		local ids, fresh = {}, false
-		-- Колонки: VendorID ProductID LocationID UsagePage Usage RegistryID ...
-		for line in services:gmatch("[^\n]+") do
-			local id = line:match("^%s*0x%x+%s+0x%x+%s+0x%x+%s+%d+%s+%d+%s+(0x%x+)")
-			if id then
-				ids[id] = true
-				if knownServices and not knownServices[id] then fresh = true end
+-- Poll service IDs for both USB and Bluetooth keyboards.
+local knownServices
+local function pollKeyboards(startup)
+	local started = runTask("listTask", "/usr/bin/hidutil", { "list", "--ndjson", "--matching", MATCHING },
+		function(code, out, err)
+			if code ~= 0 then
+				log.w("hidutil list: " .. util.errorLine(err, code))
+				if startup then applyMapping() end
+				return
 			end
-		end
-		knownServices = ids
-		if fresh then applyMapping() end
-	end)
+			local ids = {}
+			for line in (out or ""):gmatch("[^\r\n]+") do
+				local ok, record = pcall(hs.json.decode, line)
+				if not ok or type(record) ~= "table" or (record.type == "service" and not record.IORegistryEntryID) then
+					log.w("hidutil list returned invalid NDJSON")
+					if startup then applyMapping() end
+					return
+				end
+				if record.type == "service" then ids[record.IORegistryEntryID] = true end
+			end
+			local fresh = startup
+			for id in pairs(ids) do
+				if not knownServices or not knownServices[id] then fresh = true end
+			end
+			if next(ids) then knownServices = ids end
+			if fresh then applyMapping() end
+		end)
+	if not started and startup then applyMapping() end
 end
--- 10 с: новая клавиатура получит Hyper с задержкой до 10 с, зато процесс не
--- будит CPU каждые 3 с (батарея). Сразу — hs -c 'hyperF18.reapply()'.
-M.keyboardTimer = hs.timer.doEvery(10, pollKeyboards)
-pollKeyboards()
 
-applyMapping()
+M.keyboardTimer = hs.timer.doEvery(10, pollKeyboards)
+pollKeyboards(true)
 
 return M

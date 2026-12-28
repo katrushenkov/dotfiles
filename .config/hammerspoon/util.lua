@@ -1,23 +1,36 @@
--- Общие помощники для модулей Hammerspoon.
+-- Shared Hammerspoon helpers.
 
 local M = {}
 
--- CLI OmniWM: один путь на все модули (init, chooser_items, focusEmacs).
+-- OmniWM CLI path.
 M.OMNIWMCTL = "/opt/homebrew/bin/omniwmctl"
 
--- Запущенные задачи держим в таблице до завершения: hs.task без ссылки может
--- собрать GC, пока процесс ещё работает (тогда колбэк не придёт, а долгий
--- процесс вроде popup terminal-picker может быть убит).
+-- Keep running tasks alive until they finish.
 local tasks = {}
 
--- Запустить процесс асинхронно. onDone(exitCode, stdOut, stdErr) — по желанию.
--- Возвращает задачу или nil, если запустить не удалось (показывается alert).
-function M.task(path, args, onDone)
+-- Collect streamed output for tasks that can exceed the pipe buffer.
+function M.task(path, args, onDone, streamOutput)
 	local task
-	task = hs.task.new(path, function(...)
+	local chunks, errors = {}, {}
+	local function done(code, out, err)
 		tasks[task] = nil
-		if onDone then onDone(...) end
-	end, args or {})
+		if streamOutput then
+			chunks[#chunks + 1] = out
+			out = table.concat(chunks)
+			errors[#errors + 1] = err
+			err = table.concat(errors)
+		end
+		if onDone then onDone(code, out, err) end
+	end
+	if streamOutput then
+		task = hs.task.new(path, done, function(_, out, err)
+			chunks[#chunks + 1] = out
+			errors[#errors + 1] = err
+			return true
+		end, args or {})
+	else
+		task = hs.task.new(path, done, args or {})
+	end
 	if not task then
 		hs.alert.show("not found: " .. path)
 		return nil
@@ -31,9 +44,7 @@ function M.task(path, args, onDone)
 	return task
 end
 
--- Коды физических клавиш ANSI US. hs.hotkey/keyStroke по символу ищут код в
--- текущей раскладке: при русской символа нет, и на каждую клавишу в консоль
--- пишется warning (с тем же US-кодом как fallback). Код от раскладки не зависит.
+-- Physical ANSI US key codes work with every active layout.
 local ANSI = {
 	a = 0, s = 1, d = 2, f = 3, h = 4, g = 5, z = 6, x = 7, c = 8, v = 9,
 	b = 11, q = 12, w = 13, e = 14, r = 15, y = 16, t = 17,
@@ -44,8 +55,7 @@ local ANSI = {
 	n = 45, m = 46, ["."] = 47, ["`"] = 50,
 }
 
--- Символ → код клавиши; именованные клавиши ("space", "Return", "f18") и числа
--- возвращаются как есть — они от раскладки не зависят.
+-- Leave named keys and numeric key codes unchanged.
 function M.key(k)
 	if type(k) == "string" and #k == 1 then
 		return ANSI[k:lower()] or k
@@ -53,29 +63,24 @@ function M.key(k)
 	return k
 end
 
--- Показать запущенный Doom Emacs. false — Emacs не запущен.
--- activate() не переключает workspace OmniWM (Emacs живёт на 2-м по правилу),
--- и окно остаётся невидимым для него: Hyper+F не срабатывает. Фокус через OmniWM.
--- Если OmniWM окно не нашёл или не сфокусировал, показывается alert.
-function M.focusEmacs()
-	local app = hs.application.get("org.gnu.Emacs")
-	if not app then return false end
-	app:unhide() -- SPC q на последнем окне прячет Emacs
-	app:activate()
-	M.task(M.OMNIWMCTL, { "query", "windows", "--bundle-id", "org.gnu.Emacs", "--fields", "id", "--format", "json" },
-		function(code, out, err)
-			local ok, data = pcall(hs.json.decode, out or "")
-			local wins = ok and data and data.result and data.result.payload and data.result.payload.windows
-			local id = wins and wins[1] and wins[1].id
-			if code ~= 0 or not id then
-				hs.alert.show("Emacs: OmniWM не нашёл окно" .. (err and err ~= "" and ("\n" .. err:match("[^\n]+")) or ""))
-				return
-			end
-			M.task(M.OMNIWMCTL, { "window", "focus", id }, function(c, _, e)
-				if c ~= 0 then hs.alert.show("Emacs: focus: " .. ((e or ""):match("[^\n]+") or c)) end
-			end)
-		end)
-	return true
+function M.errorLine(err, fallback)
+	return (err or ""):match("[^\r\n]+") or tostring(fallback)
+end
+
+function M.queryWindows(selectors, callback)
+	local args = { "query", "windows" }
+	for _, value in ipairs(selectors) do args[#args + 1] = value end
+	args[#args + 1] = "--format"
+	args[#args + 1] = "json"
+	if not M.task(M.OMNIWMCTL, args, function(code, out, err)
+		if code ~= 0 then return callback(nil, M.errorLine(err, code)) end
+		local ok, data = pcall(hs.json.decode, out or "")
+		local result = ok and type(data) == "table" and data.result
+		local payload = type(result) == "table" and result.payload
+		local windows = type(payload) == "table" and payload.windows
+		if type(windows) ~= "table" then return callback(nil, "invalid windows reply") end
+		callback(windows)
+	end) then callback(nil, "omniwmctl unavailable") end
 end
 
 return M

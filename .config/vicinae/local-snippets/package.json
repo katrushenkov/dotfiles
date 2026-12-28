@@ -1,0 +1,33 @@
+{
+  "name": "local-snippets",
+  "version": "1.0.0",
+  "title": "Local Snippets",
+  "description": "Search the local snippets file by literal substring.",
+  "author": "ser",
+  "icon": "text",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "build": "vici build"
+  },
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search Local Snippets",
+      "description": "Find a literal substring in the snippets file.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "session",
+          "placeholder": "Session",
+          "type": "text",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@vicinae/api": "0.31.2",
+    "react": "^19.0.0"
+  }
+}

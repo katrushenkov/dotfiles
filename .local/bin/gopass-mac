@@ -1,0 +1,152 @@
+#!/bin/bash
+#
+# Pick a gopass entry and field in Vicinae. Hammerspoon handles delivery.
+# Compatible with the Bash 3.2 shipped by macOS.
+
+set -uo pipefail
+
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+source "$HOME/.local/lib/vicinae-mac.sh" || exit 1
+
+AUTOKEY="autotype"
+USERKEY="user"
+
+die() { printf '%s: %s\n' "${0##*/}" "$1" >&2; exit 1; }
+
+pick() {
+    "$VICINAE_CLI" dmenu --format data --no-quick-look \
+        --navigation-title "gopass" --placeholder "$1"
+}
+
+# Reserved metadata keys are case-insensitive. Custom keys retain their case.
+field_value() {
+    printf '%s\n' "$body" | FIELD_KEY="$1" FIELD_FOLD="${2:-0}" awk '
+        /^[[:alnum:][:blank:]+#@_-]+:[[:blank:]]/ {
+            colon = index($0, ":")
+            key = substr($0, 1, colon - 1)
+            if (ENVIRON["FIELD_FOLD"] == "1") key = tolower(key)
+            if (key != ENVIRON["FIELD_KEY"]) next
+            value = substr($0, colon + 1)
+            sub(/^[[:blank:]]+/, "", value)
+            if (value != "") { print value; exit }
+        }'
+}
+
+otp_value() {
+    local otp
+    otp="$(gopass otp -o -- "$name")" || die "cannot read OTP"
+    [[ "$otp" =~ ^[[:digit:]]+$ ]] || die "invalid OTP"
+    printf '%s' "$otp"
+}
+
+emit_paste() { printf 'paste %s\n' "$(printf '%s' "$1" | base64 | tr -d '\n')"; }
+
+# Default: username <Tab> password, the same pair tessen types.
+emit_default_autotype() {
+    printf 'autotype\n'
+    emit_paste "$username"
+    printf 'key tab\n'
+    emit_paste "$password"
+}
+
+# Custom ':autotype' field: a word sequence, same vocabulary as the original.
+emit_custom_autotype() {
+    local word value otp=""
+    local -a words
+    read -r -a words <<<"$autotype_spec"
+    for word in "${words[@]}"; do
+        if [[ "$word" == :otp ]]; then
+            otp="$(otp_value)" || return 1
+            break
+        fi
+    done
+    printf 'autotype\n'
+    for word in "${words[@]}"; do
+        case "$word" in
+            :delay) printf 'delay 1\n' ;;
+            :tab)   printf 'key tab\n' ;;
+            :space) printf 'key space\n' ;;
+            :enter) printf 'key return\n' ;;
+            :otp)   emit_paste "$otp" ;;
+            path|basename|filename) emit_paste "${name##*/}" ;;
+            "$USERKEY")    emit_paste "$username" ;;
+            pass|password) emit_paste "$password" ;;
+            *)
+                value="$(field_value "$word")"
+                if [[ -n "$value" ]]; then
+                    emit_paste "$value"
+                else
+                    printf 'key space\n'
+                fi
+                ;;
+        esac
+    done
+}
+
+command -v gopass >/dev/null || die "gopass is not installed"
+
+entries="$(gopass ls -f)" || die "cannot list the gopass store"
+[[ -n "$entries" ]] || die "gopass store is empty"
+
+vicinae_start || exit 1
+name="$(pick 'Search gopass entries' <<<"$entries")" || exit "$?"
+[[ -n "$name" ]] || exit 0
+grep -qxF -- "$name" <<<"$entries" || die "selected entry does not exist"
+
+# Avoid an autosync round trip while the popup is open.
+secret="$(gopass show -n -f --nosync -- "$name")" || die "cannot decrypt the selected entry"
+[[ -n "$secret" ]] || die "selected entry is empty"
+
+password="${secret%%$'\n'*}"
+body=""
+[[ "$secret" != "$password" ]] && body="${secret#*$'\n'}"
+autotype_spec="$(field_value "$AUTOKEY" 1)"
+username="$(field_value "$USERKEY" 1)"
+url="$(field_value url 1)"
+[[ -n "$username" ]] || username="${name##*/}"
+
+keys="$(printf '%s\n' "$body" | awk '
+    /^[[:alnum:][:blank:]+#@_-]+:[[:blank:]]/ {
+        colon = index($0, ":")
+        key = substr($0, 1, colon - 1)
+        value = substr($0, colon + 1)
+        if (value !~ /[^[:blank:]]/ || seen[key]++) next
+        if (tolower(key) !~ /^(autotype|user|password|url|otp)$/) print key
+    }')"
+
+options=("$AUTOKEY" "$USERKEY" password)
+if grep -Eq '^([[:alnum:][:blank:]+#@_-]+:[[:blank:]]+)?otpauth://(totp|hotp)/' <<<"$secret"; then
+    options+=(otp)
+elif [[ -n "$(field_value otp 1)" ]]; then
+    options+=('OTP field (paste)')
+fi
+if [[ -n "$url" ]]; then
+    options+=('URL (paste)')
+    options+=('Open URL (browser)')
+fi
+
+candidates="$(printf '%s\n' "${options[@]}"; printf '%s' "$keys")"
+field="$(pick 'Select a field or action' <<<"$candidates")" || exit "$?"
+[[ -n "$field" ]] || exit 0
+grep -qxF -- "$field" <<<"$candidates" || die "selected field does not exist"
+
+case "$field" in
+    "$AUTOKEY")
+        if [[ -n "$autotype_spec" ]]; then
+            emit_custom_autotype
+        else
+            emit_default_autotype
+        fi
+        exit "$?"
+        ;;
+    password) value="$password" ;;
+    otp) value="$(otp_value)" || exit 1 ;;
+    'OTP field (paste)') value="$(field_value otp 1)" ;;
+    "$USERKEY") value="$username" ;;
+    'URL (paste)') value="$url" ;;
+    'Open URL (browser)') printf 'open\n%s' "$url"; exit 0 ;;
+    *) value="$(field_value "$field")" ;;
+esac
+
+[[ -n "$value" ]] || die "selected field is empty"
+printf 'paste\n%s' "$value"
