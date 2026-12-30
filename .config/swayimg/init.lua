@@ -1,5 +1,7 @@
 -- swayimg config (Lua, swayimg >= 5). Defaults: /usr/share/swayimg/example.lua
 
+swayimg.viewer.default_scale = "fit"
+
 -- q: exit, in every mode (Esc still works too)
 for _, mode in ipairs({ swayimg.viewer, swayimg.gallery, swayimg.slideshow }) do
   mode.on_key("q", function()
