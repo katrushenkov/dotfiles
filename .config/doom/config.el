@@ -636,7 +636,8 @@
        :desc "Org capture" "c" #'org-capture)
       (:prefix "s"
        :desc "Grep (cwd)"     "g" #'+default/search-cwd
-       :desc "Grep (project)" "G" #'+default/search-project)
+       :desc "Grep (project)" "G" #'+default/search-project
+       :desc "Search org agenda headlines" "h" #'+default/org-notes-headlines)
       (:prefix "t"
        :desc "Re-sync Omarchy theme" "o" #'+omarchy-apply-theme))
 
