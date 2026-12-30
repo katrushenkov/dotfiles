@@ -2,6 +2,19 @@
 
 swayimg.viewer.default_scale = "fit"
 
+-- Pan the image with Vim keys
+for key, offset in pairs({
+  h = { x = 40, y = 0 },
+  j = { x = 0, y = -40 },
+  k = { x = 0, y = 40 },
+  l = { x = -40, y = 0 },
+}) do
+  swayimg.viewer.on_key(key, function()
+    local pos = swayimg.viewer.get_position()
+    swayimg.viewer.set_abs_position(pos.x + offset.x, pos.y + offset.y)
+  end)
+end
+
 -- q: exit, in every mode (Esc still works too)
 for _, mode in ipairs({ swayimg.viewer, swayimg.gallery, swayimg.slideshow }) do
   mode.on_key("q", function()
