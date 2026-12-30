@@ -9,6 +9,13 @@ for _, mode in ipairs({ swayimg.viewer, swayimg.gallery, swayimg.slideshow }) do
   end)
 end
 
+-- Vim-style navigation in the gallery
+for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
+  swayimg.gallery.on_key(key, function()
+    swayimg.gallery.select(direction)
+  end)
+end
+
 -- Shift+c: shrink the current image to 50% resolution, overwriting the original
 local function shell_quote(s)
   return "'" .. s:gsub("'", "'\\''") .. "'"
