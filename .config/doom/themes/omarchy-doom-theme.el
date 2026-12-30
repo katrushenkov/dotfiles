@@ -479,7 +479,7 @@ often enough to matter, and which would leave the stripe or region invisible."
    `(org-block-begin-line ((t (:foreground ,fg-faint :background ,bg-subtle :extend t))))
    `(org-block-end-line ((t (:foreground ,fg-faint :background ,bg-subtle :extend t))))
    `(org-code           ((t (:foreground ,green))))
-   `(org-verbatim       ((t (:foreground ,white))))
+   `(org-verbatim       ((t (:foreground ,magenta))))
    `(org-table          ((t (:foreground ,cyan))))
    `(org-link           ((t (:foreground ,cyan :underline t))))
    `(org-todo           ((t (:foreground ,red :weight bold))))
