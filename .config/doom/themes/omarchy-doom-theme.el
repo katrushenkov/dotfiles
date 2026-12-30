@@ -55,8 +55,7 @@ Falls back to FG when either color is not plain #RRGGBB hex."
       fg)))
 
 (defcustom omarchy-doom-contrast-floor-text 4.5
-  "Minimum contrast ratio for chrome that carries text you read.
-Applies to the inactive mode line and the header line."
+  "Minimum contrast ratio for subdued UI text and inline Org markup."
   :type 'number :group 'omarchy-doom)
 
 (defcustom omarchy-doom-contrast-floor-dim 3.0
@@ -91,7 +90,10 @@ not, only as far as legibility needs."
           (not (omarchy-doom--hex-rgb bg))
           (>= (omarchy-doom--contrast fg bg) floor))
       fg
-    (let ((target (if (< (omarchy-doom--luminance bg) 0.5) "#ffffff" "#000000")))
+    (let ((target (if (and (< (omarchy-doom--luminance bg) 0.5)
+                           (>= (omarchy-doom--contrast "#ffffff" bg) floor))
+                      "#ffffff"
+                    "#000000")))
       (cl-loop for step from 1 to 20
                for mixed = (omarchy-doom--blend target fg (* step 0.05))
                when (>= (omarchy-doom--contrast mixed bg) floor) return mixed
@@ -478,8 +480,10 @@ often enough to matter, and which would leave the stripe or region invisible."
    `(org-block          ((t (:background ,bg-subtle :extend t))))
    `(org-block-begin-line ((t (:foreground ,fg-faint :background ,bg-subtle :extend t))))
    `(org-block-end-line ((t (:foreground ,fg-faint :background ,bg-subtle :extend t))))
-   `(org-code           ((t (:foreground ,green))))
-   `(org-verbatim       ((t (:foreground ,magenta))))
+   `(org-code           ((t (:foreground ,(omarchy-doom--readable
+                                            green bg omarchy-doom-contrast-floor-text)))))
+   `(org-verbatim       ((t (:foreground ,(omarchy-doom--readable
+                                            magenta bg omarchy-doom-contrast-floor-text)))))
    `(org-table          ((t (:foreground ,cyan))))
    `(org-link           ((t (:foreground ,cyan :underline t))))
    `(org-todo           ((t (:foreground ,red :weight bold))))

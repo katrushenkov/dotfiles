@@ -60,25 +60,32 @@ Re-run after every upstream reload, since loading omarchy.el re-adds them."
 (defun +omarchy-load-colors ()
   "Re-read Omarchy's generated palette into the `omarchy-color-*' variables."
   (when-let* ((file (+omarchy-colors-file)))
-    ;; `load' (not `require') — the file is regenerated on every theme change.
-    (load file nil 'nomessage)
-    t))
+    ;; Older templates may omit semantic colors. Let the theme derive them
+    ;; from the new palette instead of reusing values from the previous one.
+    (dolist (color '(omarchy-color-muted omarchy-color-selection
+                     omarchy-color-dark-fg omarchy-color-light-fg
+                     omarchy-color-bright-fg omarchy-color-dark-bg
+                     omarchy-color-darker-bg omarchy-color-lighter-bg
+                     omarchy-color-orange))
+      (makunbound color))
+    (load file 'noerror 'nomessage)))
 
-(defun +omarchy-apply-theme (&rest _)
-  "Reload Omarchy's palette and re-apply `doom-theme'.
+(defun +omarchy-apply-theme (&optional theme)
+  "Reload Omarchy's palette and apply THEME or the current `doom-theme'.
 Overrides `omarchy-apply-theme', so Omarchy's theme-set hook drives Doom."
   (interactive)
-  ;; `doom sync' can eval this before `doom-theme' is set below.
-  (setq doom-theme (or doom-theme +omarchy-theme))
-  (+omarchy-load-colors)
   (+omarchy--tidy)
-  ;; Upstream already enabled its plain `omarchy' theme on load; drop it.
-  (dolist (theme custom-enabled-themes)
-    (unless (eq theme doom-theme)
-      (disable-theme theme)))
-  (if (custom-theme-enabled-p doom-theme)
-      (doom/reload-theme)
-    (load-theme doom-theme t)))
+  (if (+omarchy-load-colors)
+      (progn
+        (setq doom-theme (or theme doom-theme +omarchy-theme))
+        ;; Upstream may have enabled its plain `omarchy' theme on startup.
+        (dolist (enabled-theme custom-enabled-themes)
+          (unless (eq enabled-theme doom-theme)
+            (disable-theme enabled-theme)))
+        (if (custom-theme-enabled-p doom-theme)
+            (doom/reload-theme)
+          (load-theme doom-theme t)))
+    (message "Omarchy colors not available; keeping the current theme.")))
 
 
 ;;
@@ -120,8 +127,6 @@ Overrides `omarchy-apply-font', so Omarchy's font-set hook drives Doom."
 (advice-add 'omarchy-apply-theme :override #'+omarchy-apply-theme)
 (advice-add 'omarchy-apply-font  :override #'+omarchy-apply-font)
 
-(setq doom-theme +omarchy-theme)
-
 ;; Make sure `omarchy-colors' is findable by the theme file even if upstream
 ;; is absent or its load-path setup changes.
 (when (boundp 'omarchy-theme-directory)
@@ -129,7 +134,7 @@ Overrides `omarchy-apply-font', so Omarchy's font-set hook drives Doom."
 
 ;; Apply now: Doom's own startup theme step is a no-op once upstream has
 ;; enabled a theme, so it wouldn't replace `omarchy'.
-(+omarchy-apply-theme)
+(+omarchy-apply-theme +omarchy-theme)
 (+omarchy-apply-font)
 
 ;;; +omarchy.el ends here
